@@ -3,11 +3,13 @@
 // estas rutas se sirven con el index.html del frontend + las meta de la página.
 import fs from 'fs/promises';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import pool from '../db.js';
 
 const SITE_NAME = 'Yunka Atoq · Bomberos Voluntarios';
 const DEFAULT_IMAGE = '/yunka_atoq_log.png';
 const MAX_IMAGES = 5;
+const UPLOADS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads');
 
 const esc = (s = '') => String(s)
   .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
@@ -26,8 +28,62 @@ function siteUrl(req) {
 
 const absolute = (base, url) => (/^https?:\/\//i.test(url) ? url : `${base}${url.startsWith('/') ? '' : '/'}${url}`);
 
+// Tipo y tamaño leyendo la cabecera del archivo (PNG, JPEG, WebP)
+function readDimensions(b) {
+  if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47) {
+    return { type: 'image/png', width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const m = b[i + 1];
+      if (m === 0xff) { i++; continue; }
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        return { type: 'image/jpeg', height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+      }
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+    return null;
+  }
+  if (b.length >= 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+    const chunk = b.toString('ascii', 12, 16);
+    if (chunk === 'VP8X') return { type: 'image/webp', width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) };
+    if (chunk === 'VP8 ') return { type: 'image/webp', width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const bits = b.readUInt32LE(21);
+      return { type: 'image/webp', width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+    }
+  }
+  return null;
+}
+
+// Con og:image:width/height Facebook muestra la imagen desde el primer compartido
+// (sin ellas la procesa en segundo plano y la primera vista sale sin foto)
+async function imageInfo(url, frontendDir) {
+  if (!url || /^https?:\/\//i.test(url)) return null;
+
+  let fh;
+  try {
+    const rel = decodeURIComponent(url.split(/[?#]/)[0]);
+    const [root, sub] = rel.startsWith('/uploads/') ? [UPLOADS_DIR, rel.slice('/uploads/'.length)] : [frontendDir, rel];
+    const file = path.resolve(root, `.${path.sep}${sub}`);
+    if (!file.startsWith(path.resolve(root) + path.sep)) return null;
+
+    fh = await fs.open(file, 'r');
+    const buf = Buffer.alloc(256 * 1024);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+    return readDimensions(buf.subarray(0, bytesRead));
+  } catch {
+    return null;
+  } finally {
+    await fh?.close();
+  }
+}
+
 // Genera las meta comunes. images: rutas relativas o absolutas (la primera es la principal)
-function buildTags({ title, description, url, images, type = 'website', extra = [] }, base) {
+// mainImage: { type, width, height } de la primera imagen, si se conoce
+function buildTags({ title, description, url, images, type = 'website', extra = [], mainImage = null }, base) {
   const imgs = [...new Set(images.filter(Boolean))].slice(0, MAX_IMAGES).map(u => absolute(base, u));
   if (imgs.length === 0) imgs.push(absolute(base, DEFAULT_IMAGE));
 
@@ -41,8 +97,13 @@ function buildTags({ title, description, url, images, type = 'website', extra = 
     `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:title" content="${esc(title)}" />`,
     `<meta property="og:description" content="${esc(description)}" />`,
-    ...imgs.flatMap(img => [
+    ...imgs.flatMap((img, i) => [
       `<meta property="og:image" content="${esc(img)}" />`,
+      ...(i === 0 && mainImage ? [
+        `<meta property="og:image:type" content="${mainImage.type}" />`,
+        `<meta property="og:image:width" content="${mainImage.width}" />`,
+        `<meta property="og:image:height" content="${mainImage.height}" />`,
+      ] : []),
       `<meta property="og:image:alt" content="${esc(title)}" />`,
     ]),
     ...extra,
@@ -91,12 +152,14 @@ export function noticiaOgHandler(frontendDir) {
       ).catch(() => [[]]);
       const base = siteUrl(req);
       const description = excerpt(n.resumen || n.contenido) || 'Noticias de la Compañía de Bomberos Voluntarios Yunka Atoq, Cochabamba.';
+      const images = [n.imagen_url, ...imgs.map(i => i.url)].filter(Boolean);
 
       const tags = buildTags({
         title: n.titulo,
         description,
         url: `${base}/notas/${n.id}`,
-        images: [n.imagen_url, ...imgs.map(i => i.url)],
+        images,
+        mainImage: await imageInfo(images[0] || DEFAULT_IMAGE, frontendDir),
         type: 'article',
         extra: [
           `<meta property="article:published_time" content="${new Date(n.fecha).toISOString()}" />`,
@@ -169,6 +232,7 @@ export function pageOgHandler(frontendDir) {
         description: page.description,
         url: `${base}/${slug}`,
         images: [image],
+        mainImage: await imageInfo(image, frontendDir),
       }, base);
 
       await sendWithTags(res, frontendDir, tags, `<h1>${esc(page.title)}</h1><p>${esc(page.description)}</p>`);

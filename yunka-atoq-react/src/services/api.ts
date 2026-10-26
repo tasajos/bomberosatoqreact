@@ -1,3 +1,5 @@
+import { optimizarImagen } from '../utils/optimizarImagen';
+
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 export const API_BASE     = BASE_URL.replace('/api', '');   // http://localhost:5000
 export const API_BASE_URL = BASE_URL;                       // http://localhost:5000/api
@@ -51,10 +53,10 @@ export const campaniasApi = {
     request<{ id: number }>('/campanias', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: number, data: Partial<Campania>) =>
     request<{ ok: boolean }>(`/campanias/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  uploadImage: (file: File) => {
+  uploadImage: async (file: File) => {
     const token = getToken();
     const fd = new FormData();
-    fd.append('imagen', file);
+    fd.append('imagen', await optimizarImagen(file));
     return fetch(`${BASE_URL}/campanias/upload-image`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -82,10 +84,10 @@ export const noticiasApi = {
     request<{ ok: boolean }>(`/noticias/${id}/destacar`, { method: 'PUT', body: JSON.stringify({ destacada }) }),
   delete: (id: number) =>
     request<{ ok: boolean }>(`/noticias/${id}`, { method: 'DELETE' }),
-  uploadImage: (file: File) => {
+  uploadImage: async (file: File) => {
     const token = getToken();
     const fd = new FormData();
-    fd.append('imagen', file);
+    fd.append('imagen', await optimizarImagen(file));
     return fetch(`${BASE_URL}/noticias/upload-image`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
