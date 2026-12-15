@@ -118,6 +118,19 @@ export async function rollbackFrontend(cp, backupDir, cfg = DEFAULTS, log = cons
 
 /** Sube archivos del backend (rutas relativas a backend/) y reinicia la app Node (Passenger). */
 export async function deployBackend(cp, files, cfg = DEFAULTS, log = console.log) {
+  // Respaldo: copia las versiones actuales de los archivos a deploy_backups/backatoq-<fecha>/
+  const backup = `backatoq-${stamp()}`;
+  await cp.mkdir(cfg.home, split(cfg.backupsDir)[1]);
+  await cp.mkdir(cfg.backupsDir, backup);
+  for (const { path } of files) {
+    const rel = path.replace(/^\/+/, '');
+    const [dir, name] = split(`${cfg.backendRoot}/${rel}`);
+    if (!(await cp.exists(dir, name))) continue;
+    let dest = `${cfg.backupsDir}/${backup}`;
+    for (const p of rel.split('/').slice(0, -1)) { await cp.mkdir(dest, p); dest = `${dest}/${p}`; }
+    await cp.fileop('copy', `${dir}/${name}`, dest);
+  }
+  log(`✔ Respaldo del backend en ${cfg.backupsDir}/${backup}`);
   for (const { path, blob } of files) {
     const rel = path.replace(/^\/+/, '');
     const parts = rel.split('/');
@@ -127,6 +140,7 @@ export async function deployBackend(cp, files, cfg = DEFAULTS, log = console.log
     log(`✔ backend/${rel}`);
   }
   await restartBackend(cp, cfg, log);
+  return { backup: `${cfg.backupsDir}/${backup}` };
 }
 
 export async function restartBackend(cp, cfg = DEFAULTS, log = console.log) {

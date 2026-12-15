@@ -1,14 +1,23 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import pool from '../db.js';
-import { verifyToken, requireRole } from '../middleware/auth.js';
+import { verifyToken, requireRole, ROLES } from '../middleware/auth.js';
+
+// Valida rol principal y segundo rol (opcional). Devuelve { error } o { role, role2 }.
+function validarRoles(role, role2) {
+  if (!ROLES.includes(role)) return { error: 'Rol principal inválido' };
+  const r2 = role2 ? String(role2) : null;
+  if (r2 && !ROLES.includes(r2)) return { error: 'Segundo rol inválido' };
+  if (r2 === role) return { error: 'El segundo rol debe ser distinto del principal' };
+  return { role, role2: r2 };
+}
 
 const router = Router();
 
 const COLS = `id, nombre, apellido_paterno, apellido_materno, fecha_nacimiento,
   carnet_identidad, domicilio, telefono, contacto_nombre, contacto_telefono,
   codigo, matricula, especialidad, tipo_sangre, grado, cargo_directiva,
-  email, role, activo, created_at,
+  email, role, role2, activo, created_at,
   COALESCE(estado_personal,'activo') AS estado, COALESCE(antiguedad_anios,0) AS antiguedad_anios`;
 
 // POST /api/admin/users/recalculate-points — recalcula total_puntos de todos (admin)
@@ -77,12 +86,15 @@ router.post('/', verifyToken, requireRole('admin'), async (req, res) => {
     fecha_nacimiento, carnet_identidad = '', domicilio = '',
     telefono = '', contacto_nombre = '', contacto_telefono = '',
     codigo = '', matricula = '', especialidad = '', tipo_sangre = '',
-    email, password, role = 'voluntario',
+    email, password, role = 'voluntario', role2 = null,
   } = req.body;
 
   if (!nombre || !email || !password) {
     return res.status(400).json({ error: 'Nombre, correo y contraseña son requeridos' });
   }
+
+  const roles = validarRoles(role, role2);
+  if (roles.error) return res.status(400).json({ error: roles.error });
 
   try {
     const [existing] = await pool.query('SELECT id FROM users WHERE email=?', [email]);
@@ -92,11 +104,11 @@ router.post('/', verifyToken, requireRole('admin'), async (req, res) => {
     const [result] = await pool.query(
       `INSERT INTO users (nombre, apellido_paterno, apellido_materno, fecha_nacimiento,
         carnet_identidad, domicilio, telefono, contacto_nombre, contacto_telefono,
-        codigo, matricula, especialidad, tipo_sangre, email, password_hash, role, activo)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+        codigo, matricula, especialidad, tipo_sangre, email, password_hash, role, role2, activo)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
       [nombre, apellido_paterno, apellido_materno, fecha_nacimiento || null,
        carnet_identidad, domicilio, telefono, contacto_nombre, contacto_telefono,
-       codigo, matricula, especialidad, tipo_sangre, email, hash, role]
+       codigo, matricula, especialidad, tipo_sangre, email, hash, roles.role, roles.role2]
     );
     res.status(201).json({ id: result.insertId });
   } catch (err) { console.error(err); res.status(500).json({ error: 'Error del servidor' }); }
@@ -113,7 +125,7 @@ router.put('/:id', verifyToken, requireRole('admin'), async (req, res) => {
     'nombre', 'apellido_paterno', 'apellido_materno',
     'carnet_identidad', 'domicilio', 'telefono', 'contacto_nombre', 'contacto_telefono',
     'codigo', 'matricula', 'especialidad', 'tipo_sangre', 'grado', 'cargo_directiva',
-    'email', 'role',
+    'email',
   ];
 
   const sets = [];
@@ -121,6 +133,16 @@ router.put('/:id', verifyToken, requireRole('admin'), async (req, res) => {
 
   for (const col of TEXT_COLS) {
     if (b[col] !== undefined) { sets.push(`${col}=?`); params.push(b[col]); }
+  }
+  // Roles: si llega role y/o role2 se validan juntos contra los valores actuales.
+  if (b.role !== undefined || b.role2 !== undefined) {
+    let actual;
+    try { [[actual]] = await pool.query('SELECT role, role2 FROM users WHERE id=?', [req.params.id]); }
+    catch (err) { console.error(err); return res.status(500).json({ error: 'Error del servidor' }); }
+    if (!actual) return res.status(404).json({ error: 'Usuario no encontrado' });
+    const roles = validarRoles(b.role ?? actual.role, b.role2 !== undefined ? b.role2 : actual.role2);
+    if (roles.error) return res.status(400).json({ error: roles.error });
+    sets.push('role=?', 'role2=?'); params.push(roles.role, roles.role2);
   }
   if (b.fecha_nacimiento !== undefined) {
     sets.push('fecha_nacimiento=?'); params.push(b.fecha_nacimiento || null);

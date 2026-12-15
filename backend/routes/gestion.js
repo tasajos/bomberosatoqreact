@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { verifyToken, requireRole } from '../middleware/auth.js';
+import { verifyToken, requireRole, rolesDe, rolActivo } from '../middleware/auth.js';
 import { crearGestion, exigir, texto, monto, fecha, hoyBolivia, ESTADOS_EQUIPO, CONCEPTOS, CONCEPTOS_MOVIMIENTO } from '../services/gestion.js';
 import { registrarPersonal } from './gestionPersonal.js';
 import { crearMensualidades, esPeriodo, periodo, nombrePeriodo, SQL_COBRABLE } from '../services/mensualidades.js';
@@ -27,8 +27,8 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
   // Consultar el rol vigente evita que un JWT antiguo conserve privilegios revocados.
   router.use(async (req,res,next) => {
     try {
-      const [[u]] = await pool.query('SELECT id,nombre,email,role,activo FROM users WHERE id=?', [req.user.id]);
-      exigir(u?.activo, 'Usuario inactivo', 403); req.user = u;
+      const [[u]] = await pool.query('SELECT id,nombre,email,role,role2,activo FROM users WHERE id=?', [req.user.id]);
+      exigir(u?.activo, 'Usuario inactivo', 403); req.user = { ...u, role: rolActivo(u, req.user.role), roles: rolesDe(u) };
       await servicio.init(); next();
     } catch(e) { next(e); }
   });

@@ -169,6 +169,18 @@
   line-height:1.2;
 }
 .roleCardActive .roleName { color:var(--color-red); }
+.roleCard { position:relative; }
+.roleCardSecond { border-color:#b45309; border-style:dashed; background:rgba(180,83,9,.06); }
+.roleCardSecond .roleName { color:#b45309; }
+.roleTag {
+  position:absolute; top:.35rem; right:.4rem;
+  font-family:var(--font-condensed); font-size:.58rem; font-weight:700;
+  letter-spacing:.06em; text-transform:uppercase; color:#fff;
+  background:#b45309; border-radius:999px; padding:.1rem .45rem;
+}
+.role2Row { display:flex; flex-direction:column; gap:.4rem; margin-top:1rem; max-width:420px; }
+.role2Hint { font-size:.75rem; color:var(--color-gray); }
+.roleStack { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; }
 
 /* Password toggle */
 .passRow { display:flex; gap:.75rem; align-items:flex-end; }

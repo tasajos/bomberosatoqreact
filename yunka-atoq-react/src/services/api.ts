@@ -33,6 +33,11 @@ export const authApi = {
       body: JSON.stringify({ email, password }),
     }),
   me: () => request<AuthUser>('/auth/me'),
+  cambiarRol: (role: string) =>
+    request<{ token: string; user: AuthUser }>('/auth/cambiar-rol', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    }),
 };
 
 // Operativos
@@ -333,6 +338,7 @@ export interface AdminUser {
   cargo_directiva: string;
   email: string;
   role: string;
+  role2?: string | null;
   activo: number;
   created_at: string;
   total_puntos?: number;
@@ -518,6 +524,8 @@ export interface AuthUser {
   nombre: string;
   email: string;
   role: UserRole;
+  /** Todos los roles del usuario (principal primero). Ausente en sesiones antiguas. */
+  roles?: UserRole[];
 }
 
 export interface Operativo {
