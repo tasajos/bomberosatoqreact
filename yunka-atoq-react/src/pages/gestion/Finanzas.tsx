@@ -75,15 +75,18 @@ export default function Finanzas({vista='resumen'}:{vista?:Vista}) {
 /** Ingreso o egreso directo con su concepto; un egreso puede abonar a una deuda pendiente. */
 function MovimientoForm({tipo,conceptos,mutation}:{tipo:'ingreso'|'egreso';conceptos:Concepto[];mutation:ReturnType<typeof useMutation>}){
   const [params]=useSearchParams(),deudas=useRemote(tipo==='egreso'?gestionApi.deudas:sinDeudas);
-  const vacio={deuda:'',monto:'',concepto:'',referencia:'',detalle:''};
+  const vacio={deuda:'',monto:'',concepto:'',nuevo:'',referencia:'',detalle:''};
   const [f,setF]=useState({...vacio,deuda:params.get('deuda')??''});
   const set=(k:keyof typeof vacio)=>(e:{target:{value:string}})=>setF(v=>({...v,[k]:e.target.value}));
   const pendientes=deudas.data?.filter(d=>d.estado==='pendiente')??[],deuda=pendientes.find(d=>String(d.id)===f.deuda);
   const quedara=deuda?Math.round((deuda.saldo-(Number(f.monto)||0))*100)/100:0;
   const opciones=conceptos.filter(c=>c.manual&&c.tipo===tipo);
+  // «Otro»: el nombre escrito se compara sin tildes, mayúsculas ni espacios extra para no repetir conceptos.
+  const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const existente=f.concepto==='otro'&&norm(f.nuevo)?opciones.find(c=>norm(c.nombre)===norm(f.nuevo)):undefined;
   async function enviar(e:FormEvent){
     e.preventDefault();
-    const ok=await mutation.save('/movimientos',{tipo,monto:f.monto,detalle:f.detalle,referencia:f.referencia.trim()||undefined,...(deuda?{deuda_id:deuda.id}:{concepto:f.concepto})});
+    const ok=await mutation.save('/movimientos',{tipo,monto:f.monto,detalle:f.detalle,referencia:f.referencia.trim()||undefined,...(deuda?{deuda_id:deuda.id}:existente?{concepto:existente.clave}:f.concepto==='otro'?{concepto:'otro',concepto_nuevo:f.nuevo.trim()}:{concepto:f.concepto})});
     if(ok){setF(vacio);deudas.reload();}
   }
   return <form className={s.form} onSubmit={enviar}>
@@ -99,7 +102,9 @@ function MovimientoForm({tipo,conceptos,mutation}:{tipo:'ingreso'|'egreso';conce
       <button type="button" className={s.chip} disabled={mutation.busy} onClick={()=>setF(v=>({...v,monto:String(deuda.saldo)}))}>Pagar el saldo completo</button>
     </div>}
     <label className={s.field}>Monto (Bs)<input type="number" min="0.01" step="0.01" max={deuda?.saldo} required value={f.monto} disabled={mutation.busy} onChange={set('monto')}/></label>
-    {!deuda&&<label className={s.field}>Concepto<select required value={f.concepto} disabled={mutation.busy} onChange={set('concepto')}><option value="">Seleccione…</option>{opciones.map(c=><option key={c.clave} value={c.clave}>{c.nombre}</option>)}</select></label>}
+    {!deuda&&<label className={s.field}>Concepto<select required value={f.concepto} disabled={mutation.busy} onChange={set('concepto')}><option value="">Seleccione…</option>{opciones.map(c=><option key={c.clave} value={c.clave}>{c.nombre}</option>)}<option value="otro">Otro (escribir nuevo concepto)…</option></select></label>}
+    {!deuda&&f.concepto==='otro'&&<label className={s.field}>Nuevo concepto de {tipo}<input required minLength={2} maxLength={60} value={f.nuevo} disabled={mutation.busy} onChange={set('nuevo')} placeholder="Ej.: Venta de rifas"/>
+      {existente&&<small>Ya existe «{existente.nombre}»: se usará ese concepto.</small>}</label>}
     <label className={s.field}>Referencia (nº de transferencia, recibo, factura)<input maxLength={200} value={f.referencia} disabled={mutation.busy} onChange={set('referencia')}/></label>
     <label className={`${s.field} ${s.wide}`}>Detalle y justificación<textarea required maxLength={2000} value={f.detalle} disabled={mutation.busy} onChange={set('detalle')}/></label>
     <div className={`${s.actions} ${s.wide}`}><button className={s.button} disabled={mutation.busy}>{mutation.busy?'Guardando…':deuda?'Registrar abono y emitir voucher':`Registrar ${tipo} y emitir voucher`}</button></div>

@@ -7,7 +7,7 @@ export interface Solicitud {
 }
 export interface Movimiento { id:number; comprobante:string; tipo:'ingreso'|'egreso'; concepto:string|null; deuda_id:number|null; deuda_acreedor:string|null; monto:string; detalle:string; referencia:string; created_at:string; solicitud_id:number|null; registrado_nombre:string; beneficiario:string }
 export interface Reserva { id:number; comprobante:string; destino:string; destino_nombre:string; detalle:string; monto:string; estado:string; campania_nombre:string|null; creado_nombre:string; created_at:string; liberada_at:string|null; liberada_motivo:string|null }
-export interface Concepto { clave:string; nombre:string; tipo:'ingreso'|'egreso'|'ambos'; manual:boolean }
+export interface Concepto { clave:string; nombre:string; tipo:'ingreso'|'egreso'|'ambos'; manual:boolean; personalizado?:boolean }
 export interface ResumenCaja { saldo:number; ingresos:number; egresos:number; reservado:number; comprometido:number; disponible:number }
 export interface FinanzasData { resumen:ResumenCaja; movimientos:Movimiento[]; reservas:Reserva[]; conceptos:Concepto[] }
 export interface PagoDeuda { id:number; comprobante:string; monto:string; referencia:string; created_at:string; registrado_nombre:string }

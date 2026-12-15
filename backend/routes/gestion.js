@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { verifyToken, requireRole, rolesDe, rolActivo } from '../middleware/auth.js';
-import { crearGestion, exigir, texto, monto, fecha, hoyBolivia, ESTADOS_EQUIPO, CONCEPTOS, CONCEPTOS_MOVIMIENTO } from '../services/gestion.js';
+import { crearGestion, exigir, texto, monto, fecha, hoyBolivia, ESTADOS_EQUIPO, CONCEPTOS, CONCEPTOS_MOVIMIENTO, conceptosMovimiento, conceptoOtro } from '../services/gestion.js';
 import { registrarPersonal } from './gestionPersonal.js';
 import { crearMensualidades, esPeriodo, periodo, nombrePeriodo, repartirPago, SQL_COBRABLE, SQL_MIEMBRO, ROLES_SIN_MENSUALIDAD } from '../services/mensualidades.js';
 
 const NOMBRE = t => `TRIM(CONCAT_WS(' ',${t}.nombre,${t}.apellido_paterno,${t}.apellido_materno))`;
-const nombreConcepto = clave => CONCEPTOS_MOVIMIENTO.find(c => c.clave === clave)?.nombre ?? clave ?? 'Sin concepto';
+const nombreConcepto = (clave, lista = CONCEPTOS_MOVIMIENTO) => lista.find(c => c.clave === clave)?.nombre ?? clave ?? 'Sin concepto';
 // El saldo de una deuda es su monto menos los egresos vinculados: nunca se almacena.
 const DEUDAS = `SELECT d.*, u.nombre creado_nombre, mi.comprobante ingreso_comprobante,
   COALESCE((SELECT SUM(p.monto) FROM fin_movimientos p WHERE p.deuda_id=d.id AND p.tipo='egreso'),0) pagado
@@ -50,7 +50,7 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
       LEFT JOIN users b ON b.id=COALESCE(s.solicitante_id,m.voluntario_id) LEFT JOIN fin_deudas dd ON dd.id=m.deuda_id ORDER BY m.id DESC`);
     const [reservas] = await pool.query(`SELECT r.*, d.nombre destino_nombre, c.nombre campania_nombre, u.nombre creado_nombre FROM fin_reservas r
       JOIN fin_destinos d ON d.clave=r.destino LEFT JOIN campanias c ON c.id=r.campania_id JOIN users u ON u.id=r.creado_por ORDER BY r.id DESC`);
-    return { resumen, movimientos, reservas, conceptos: CONCEPTOS_MOVIMIENTO };
+    return { resumen, movimientos, reservas, conceptos: await conceptosMovimiento(pool) };
   }));
   router.post('/movimientos', fin, post(async (req,db) => {
     const {tipo} = req.body;
@@ -66,7 +66,8 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
       exigir(deuda.saldo > 0, 'La deuda ya está pagada', 409);
       exigir(Math.round(Number(cantidad)*100) <= Math.round(deuda.saldo*100), `El pago excede el saldo pendiente de la deuda (Bs ${deuda.saldo.toFixed(2)})`, 409);
       concepto = 'pago_deuda';
-    } else exigir(CONCEPTOS_MOVIMIENTO.some(c => c.manual && c.clave === concepto && c.tipo === tipo), 'Seleccione un concepto válido');
+    } else if (concepto === 'otro') concepto = await conceptoOtro(db, tipo, req.body.concepto_nuevo, req.user.id);
+    else exigir((await conceptosMovimiento(db)).some(c => c.manual && c.clave === concepto && c.tipo === tipo), 'Seleccione un concepto válido');
     if (tipo === 'egreso') await servicio.disponible(db,cantidad);
     const codigo = await servicio.comprobante(db);
     const [r] = await db.query('INSERT INTO fin_movimientos (comprobante,tipo,concepto,monto,detalle,referencia,deuda_id,registrado_por) VALUES (?,?,?,?,?,?,?,?)', [codigo,tipo,concepto,cantidad,detalle,referencia,deuda?.id ?? null,req.user.id]);
@@ -183,7 +184,7 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
       LEFT JOIN users p ON p.id=s.presidencia_por LEFT JOIN fin_deudas dd ON dd.id=m.deuda_id WHERE m.comprobante=?`,[codigo]);
     if(m){
       exigir(req.user.role!=='voluntario'||m.persona_id===req.user.id,'Voucher no encontrado',404);
-      const {persona_id,mensualidad,...datos}=m,v={...datos,concepto_nombre:m.concepto_otro?`Otro: ${m.concepto_otro}`:nombreConcepto(m.concepto)};
+      const {persona_id,mensualidad,...datos}=m,v={...datos,concepto_nombre:m.concepto_otro?`Otro: ${m.concepto_otro}`:nombreConcepto(m.concepto,await conceptosMovimiento(pool))};
       if(!mensualidad) return v;
       const [periodos]=await pool.query('SELECT p.periodo,p.monto FROM fin_mensualidad_pagos p JOIN fin_movimientos m ON m.id=p.movimiento_id WHERE m.comprobante=? ORDER BY p.periodo',[codigo]);
       return {...v,periodos};
@@ -234,8 +235,9 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
     const [pagosMensualidad]=await pool.query(`SELECT p.periodo,p.monto,m.comprobante,m.created_at,${NOMBRE('u')} voluntario,u.carnet_identidad ci
       FROM fin_mensualidad_pagos p JOIN fin_movimientos m ON m.id=p.movimiento_id JOIN users u ON u.id=p.voluntario_id ${where} ORDER BY m.created_at,p.periodo`,params);
     const voluntarios=(await mens.estados(pool)).map(({meses,por_cobrar,...e})=>e);
-    return {generado:new Date().toISOString(),hoy:hoyBolivia(),desde,hasta,resumen:await servicio.saldo(pool),conceptos:CONCEPTOS_MOVIMIENTO,
-      movimientos:movimientos.map(m=>({...m,concepto_nombre:m.concepto_otro?`Otro: ${m.concepto_otro}`:nombreConcepto(m.concepto)})),deudas:await listarDeudas(pool),
+    const conceptos=await conceptosMovimiento(pool);
+    return {generado:new Date().toISOString(),hoy:hoyBolivia(),desde,hasta,resumen:await servicio.saldo(pool),conceptos,
+      movimientos:movimientos.map(m=>({...m,concepto_nombre:m.concepto_otro?`Otro: ${m.concepto_otro}`:nombreConcepto(m.concepto,conceptos)})),deudas:await listarDeudas(pool),
       mensualidades:{pagos:pagosMensualidad,voluntarios}};
   }));
   // Mensualidades: la deuda se calcula a partir de tarifas, inicio, exenciones y pagos registrados.
