@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fixture } from './gestionFixture.js';
 import { monto, fecha, hoyBolivia } from '../services/gestion.js';
-import { calcularEstado, sumarMeses, nombrePeriodo } from '../services/mensualidades.js';
+import { calcularEstado, sumarMeses, nombrePeriodo, repartirPago } from '../services/mensualidades.js';
 import { crearProcesadorCorreos } from '../services/gestionCorreos.js';
 
 test('validación monetaria exacta y fechas reales',()=>{
@@ -28,6 +28,31 @@ test('mensualidades: meses vencidos, exentos, pagados, tarifas y adelantos',()=>
   const alDia=calcularEstado({...base,voluntario:{...base.voluntario,inicio:'2026-10'},pagos:[],exenciones:[],hoy:'2026-10-05'});
   assert.equal(alDia.estado,'al_dia');assert.equal(alDia.mes_actual.estado,'pendiente');
   assert.equal(calcularEstado({...base,tarifas:[],pagos:[],exenciones:[]}).meses.length,0);
+});
+
+test('mensualidades: pagos parciales y adelantos a cuenta',()=>{
+  const tarifas=[{desde:'2026-06',monto:'20.00',dia_vencimiento:10}];
+  const base={voluntario:{created_at:new Date('2026-01-15T12:00:00Z'),inicio:'2026-09'},tarifas,exenciones:[],hoy:'2026-10-21'};
+  // Septiembre pagado en dos partes, octubre con 5 a cuenta y diciembre adelantado en parte.
+  const e=calcularEstado({...base,pagos:[
+    {id:1,periodo:'2026-09',monto:'8.00',completo:0,comprobante:'FIN001',created_at:new Date('2026-09-01')},
+    {id:2,periodo:'2026-09',monto:'12.00',completo:1,comprobante:'FIN002',created_at:new Date('2026-09-20')},
+    {id:3,periodo:'2026-10',monto:'5.00',completo:0,comprobante:'FIN003',created_at:new Date('2026-10-02')},
+    {id:4,periodo:'2026-12',monto:'7.50',completo:0,comprobante:'FIN004',created_at:new Date('2026-10-03')}]});
+  const sep=e.meses.find(m=>m.periodo==='2026-09'),oct=e.meses.find(m=>m.periodo==='2026-10'),dic=e.meses.find(m=>m.periodo==='2026-12');
+  assert.equal(sep.estado,'pagado');assert.deepEqual(sep.comprobantes,['FIN001','FIN002']);
+  assert.equal(oct.estado,'vencido');assert.equal(oct.pagado,5);assert.equal(oct.saldo,15);assert.equal(oct.parcial,true);
+  assert.equal(e.deuda,15);assert.equal(e.mes_actual.saldo,15);
+  assert.equal(dic.estado,'adelanto');assert.equal(dic.saldo,12.5);
+  assert.deepEqual(e.por_cobrar.slice(0,3).map(m=>[m.periodo,m.monto]),[['2026-10',15],['2026-11',20],['2026-12',12.5]]);
+  // Un mes saldado no se reabre si después sube la tarifa.
+  const sube=calcularEstado({...base,tarifas:[...tarifas,{desde:'2026-11',monto:'30.00',dia_vencimiento:10}],
+    pagos:[{periodo:'2026-11',monto:'20.00',completo:1,comprobante:'FIN005'}]});
+  assert.equal(sube.meses.find(m=>m.periodo==='2026-11').estado,'pagado');
+  const r=repartirPago(e.por_cobrar,'40');
+  assert.deepEqual(r.aplicado.map(m=>[m.periodo,m.monto,m.completo]),[['2026-10',15,true],['2026-11',20,true],['2026-12',5,false]]);
+  assert.equal(r.aplicado.at(-1).saldo,7.5);assert.equal(r.sobrante,0);
+  assert.equal(repartirPago([{periodo:'2026-10',monto:10}],'12.5').sobrante,2.5);
 });
 
 test('flujos completos, roles, concurrencia y correos persistentes', {skip:process.env.GESTION_TEST_LOCAL!=='1'},async t=>{
@@ -178,6 +203,23 @@ test('flujos completos, roles, concurrencia y correos persistentes', {skip:proce
     const pagado=await api('finanzas','/gestion/mensualidades/cobros',{voluntario_id:f.ids.voluntario,periodos:[m(-1),m(0),m(1)]});
     const al=await api('voluntario','/gestion/mi-mensualidad');assert.equal(al.estado,'al_dia');assert.equal(al.ultimo_pago.periodo,m(1));
     assert.ok(pagado.comprobante);
+    // Pagos a cuenta: 25 Bs cubren el mes 2 (15) y dejan 10 a cuenta del mes 3; luego se salda con 5.
+    const parcial=await api('finanzas','/gestion/mensualidades/cobros',{voluntario_id:f.ids.voluntario,monto:'25'});
+    let mm=await api('voluntario','/gestion/mi-mensualidad');
+    const m3=mm.meses.find(x=>x.periodo===m(3));
+    assert.equal(mm.meses.find(x=>x.periodo===m(2)).estado,'pagado');assert.equal(m3.estado,'adelanto');assert.equal(m3.pagado,10);assert.equal(m3.saldo,5);
+    assert.equal(mm.por_cobrar[0].periodo,m(3));assert.equal(mm.por_cobrar[0].monto,5);
+    assert.deepEqual((await api('finanzas',`/gestion/vouchers/${parcial.comprobante}`)).periodos.map(x=>[x.periodo,x.monto]),[[m(2),'15.00'],[m(3),'10.00']]);
+    await api('finanzas','/gestion/mensualidades/cobros',{voluntario_id:f.ids.voluntario,monto:'0'},400);
+    await api('finanzas','/gestion/mensualidades/cobros',{voluntario_id:f.ids.voluntario,monto:'100000'},409);
+    await api('finanzas','/gestion/mensualidades/cobros',{voluntario_id:f.ids.voluntario,periodos:[m(3)]});
+    mm=await api('voluntario','/gestion/mi-mensualidad');assert.equal(mm.meses.find(x=>x.periodo===m(3)).estado,'pagado');assert.equal(mm.meses.find(x=>x.periodo===m(3)).monto,15);
+    // Todos los miembros pagan (jefes incluidos, no admin) y la lista va por antigüedad.
+    await f.pool.query('UPDATE users SET antiguedad_anios=5 WHERE id=?',[f.ids.finanzas]);
+    const lista=(await api('finanzas','/gestion/mensualidades')).voluntarios.map(x=>x.voluntario.id);
+    assert.equal(lista[0],f.ids.finanzas);assert.ok(lista.includes(f.ids.logistica));assert.ok(!lista.includes(f.ids.admin));
+    assert.equal((await api('finanzas','/gestion/mi-mensualidad')).voluntario.id,f.ids.finanzas);
+    await api('admin','/gestion/mi-mensualidad',undefined,403);
     // Solo activos y pasivos: la baja desaparece de la lista y no admite cobros.
     await f.pool.query("UPDATE users SET estado_personal='pasiva' WHERE id=?",[f.ids.voluntario]);
     await f.pool.query("UPDATE users SET estado_personal='baja' WHERE id=?",[f.ids.otro]);

@@ -35,6 +35,7 @@ const presidentGroups: { label: string; items: NavItem[] }[] = [
   { label: 'RECURSOS', items: [
     { to: '/presidente/finanzas', label: 'Estado financiero', icon: I.dash },
     { to: '/presidente/mensualidades', label: 'Mensualidades', icon: I.users },
+    { to: '/presidente/mi-mensualidad', label: 'Mis mensualidades', icon: I.mark },
     { to: '/presidente/deudas', label: 'Deudas y préstamos', icon: I.gavel },
     { to: '/presidente/solicitudes', label: 'Autorizar fondos', icon: I.inbox },
     { to: '/presidente/prestamos', label: 'Autorizar préstamos', icon: I.shield },
@@ -102,7 +103,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 type Portal = 'presidente'|'voluntario'|'finanzas'|'logistica'|'personal';
 const portalLinks: Record<Exclude<Portal,'presidente'>, [string,string,keyof typeof I][]> = {
-  finanzas: [['','Estado financiero','dash'],['ingresos','Registrar ingresos','list'],['egresos','Registrar egresos','list'],['solicitar-ingreso','Solicitar ingreso por apoyo','inbox'],['solicitar-egreso','Solicitar egreso por apoyo','inbox'],['solicitudes','Atender solicitudes','shield'],['reservas','Reservas de dinero','mark'],['deudas','Deudas y préstamos','gavel'],['mensualidades','Mensualidades','users'],['capacitaciones','Capacitaciones','book'],['cursos-online','Cursos online','book'],['correos','Notificaciones','mail']],
+  finanzas: [['','Estado financiero','dash'],['ingresos','Registrar ingresos','list'],['egresos','Registrar egresos','list'],['solicitar-ingreso','Solicitar ingreso por apoyo','inbox'],['solicitar-egreso','Solicitar egreso por apoyo','inbox'],['solicitudes','Atender solicitudes','shield'],['reservas','Reservas de dinero','mark'],['deudas','Deudas y préstamos','gavel'],['mensualidades','Mensualidades','users'],['mi-mensualidad','Mis mensualidades','mark'],['capacitaciones','Capacitaciones','book'],['cursos-online','Cursos online','book'],['correos','Notificaciones','mail']],
   personal: [['','Personal','users'],['nuevo','Registrar personal','id'],['asistencia','Llamar lista','list'],['reporte','Reporte de asistencia','dash'],['comisiones','Comisiones','shield'],['llamadas','Llamadas de atención','bullhorn'],['reglamento','Reglamento disciplinario','gavel'],['bitacora','Bitácora de cambios','book'],['capacitaciones','Capacitaciones','book'],['cursos-online','Cursos online','book'],['correos','Notificaciones','mail']],
   logistica: [['','Dashboard de equipos','dash'],['inventario','Registrar inventario','list'],['prestamos','Préstamos de equipos','shield'],['estados','Estado y bajas','mark'],['capacitaciones','Capacitaciones','book'],['cursos-online','Cursos online','book'],['correos','Notificaciones','mail']],
   voluntario: [['','Mi panel','dash'],['operaciones','Mis operaciones','alarm'],['guardias','Registrar guardias','book'],['solicitudes','Solicitar dinero','inbox'],['mensualidades','Mis mensualidades','mark'],['file','File personal','id'],['documentos','Memos y resoluciones','list'],['equipos','Mis equipos','shield'],['meritos','Méritos','mark'],['capacitaciones','Capacitaciones','book'],['cursos-online','Cursos online','book'],['ordenes','Órdenes','alarm']],

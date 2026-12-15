@@ -177,6 +177,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="deudas" element={<Deudas />} />
               <Route path="mensualidades" element={<Mensualidades />} />
               <Route path="mensualidades/:id" element={<MensualidadVoluntario />} />
+              <Route path="mi-mensualidad" element={<MiMensualidad />} />
               <Route path="solicitar-ingreso" element={<Solicitudes tipo="ingreso" />} />
               <Route path="solicitar-egreso" element={<Solicitudes tipo="egreso" />} />
               <Route path="solicitudes" element={<Solicitudes />} />
@@ -243,6 +244,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="deudas" element={<Deudas />} />
               <Route path="mensualidades" element={<Mensualidades />} />
               <Route path="mensualidades/:id" element={<MensualidadVoluntario />} />
+              <Route path="mi-mensualidad" element={<MiMensualidad />} />
               <Route path="solicitudes" element={<Solicitudes />} />
               <Route path="voucher/:codigo" element={<Voucher />} />
               <Route path="prestamos" element={<Prestamos />} />

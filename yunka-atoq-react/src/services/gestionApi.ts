@@ -50,14 +50,14 @@ export interface Voucher {
 }
 export interface Destino { clave:string; nombre:string; requiere_campania:number; activo:number; reservas:number }
 export type EstadoMes = 'pagado'|'exento'|'sin_cobro'|'vencido'|'pendiente'|'adelanto';
-export interface MesMensualidad { periodo:string; monto:number; vence:string|null; estado:EstadoMes; comprobante?:string; pagado_at?:string; motivo?:string }
+export interface MesMensualidad { periodo:string; monto:number; vence:string|null; estado:EstadoMes; comprobante?:string; comprobantes?:string[]; pagado_at?:string; motivo?:string; pagado?:number; saldo?:number; parcial?:boolean }
 export interface Exencion { id:number; desde:string; hasta:string|null; motivo:string; created_at:string }
 export interface ResumenMensualidad {
-  voluntario:{id:number;nombre:string;ci:string|null;grado:string|null;email:string;estado_personal:string;cobrable:boolean}; configuracion:{inicio:string|null}; inicio:string|null;
-  estado:'al_dia'|'debe'; meses_vencidos:number; deuda:number; mes_actual:{periodo:string;estado:EstadoMes;monto:number;vence:string|null}|null;
-  ultimo_pago:{periodo:string;comprobante:string}|null; exenciones:Exencion[];
+  voluntario:{id:number;nombre:string;ci:string|null;grado:string|null;email:string;estado_personal:string;cobrable:boolean;roles?:string[];antiguedad_anios?:number;ingreso?:string}; configuracion:{inicio:string|null}; inicio:string|null;
+  estado:'al_dia'|'debe'; meses_vencidos:number; deuda:number; mes_actual:{periodo:string;estado:EstadoMes;monto:number;vence:string|null;pagado?:number;saldo?:number}|null;
+  ultimo_pago:{periodo:string;comprobante:string;parcial?:boolean}|null; exenciones:Exencion[];
 }
-export interface EstadoMensualidad extends ResumenMensualidad { meses:MesMensualidad[]; por_cobrar:{periodo:string;monto:number;estado:EstadoMes}[] }
+export interface EstadoMensualidad extends ResumenMensualidad { meses:MesMensualidad[]; por_cobrar:{periodo:string;monto:number;cuota?:number;pagado?:number;estado:EstadoMes}[] }
 export interface Tarifa { id:number; desde:string; monto:string; dia_vencimiento:number; creado_nombre:string; created_at:string }
 export interface MensualidadesData { hoy:string; tarifas:Tarifa[]; voluntarios:ResumenMensualidad[] }
 export interface MiFile { documentos:{id:number;nombre:string;categoria:string;descripcion:string;archivo_url:string}[]; resoluciones:{id:number;tipo:string;numero:number;anio:number;titulo:string;fecha:string}[]; memos:{id:number;tipo:string;titulo:string;descripcion:string;fecha:string}[] }

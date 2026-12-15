@@ -60,6 +60,7 @@ const MIGRACIONES = [
   ['23_personal_gestion.sql', 'per_llamadas', 'codigo'],
   ['24_personal_reglamento.sql', 'per_llamadas', 'reglamento_id'],
   ['26_conceptos_guardias.sql', 'fin_solicitudes', 'concepto_otro'],
+  ['32_mensualidades_pagos_parciales.sql', 'fin_mensualidad_pagos', 'completo'],
 ];
 
 export function crearGestion(pool) {
