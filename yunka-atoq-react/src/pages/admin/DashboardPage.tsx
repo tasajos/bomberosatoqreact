@@ -1,120 +1,113 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { adminMenu, ICONS } from '../../layouts/adminMenu';
 import styles from './DashboardPage.module.css';
 
-const Icon = ({ d }: { d: string }) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+const Icon = ({ d, size = 20 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={d} />
   </svg>
 );
 
-const sections = [
-  {
-    title: 'Gestión de Usuarios',
-    iconD: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75',
-    iconClass: 'iconRed',
-    count: '2 opciones',
-    items: [
-      { label: 'Usuarios y roles',  desc: 'Ver, editar y asignar roles',    to: '/admin/usuarios' },
-      { label: 'Crear usuario',     desc: 'Registrar nuevo voluntario o admin', to: '/admin/usuarios/nuevo' },
-    ],
-  },
-  {
-    title: 'Gestión del Sitio',
-    iconD: 'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z',
-    iconClass: 'iconNavy',
-    count: '6 secciones',
-    items: [
-      { label: 'Slider / Imágenes',    desc: 'Subir y ordenar fotos del slider', to: '/admin/slider' },
-      { label: 'Campañas de donación', desc: 'Crear y actualizar campañas',       to: '/admin/campanias' },
-      { label: 'Reconocimientos',      desc: 'Agregar certificados oficiales',    to: '/admin/reconocimientos' },
-      { label: 'Servicios',            desc: 'Editar las líneas de servicio',     to: '/admin/servicios' },
-      { label: 'Galería',              desc: 'Administrar fotos por categoría',   to: '/admin/galeria' },
-      { label: 'Noticias',             desc: 'Publicar y editar noticias',        to: '/admin/noticias' },
-    ],
-  },
-  {
-    title: 'Gestión Operativa',
-    iconD: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
-    iconClass: 'iconAmber',
-    count: '2 módulos',
-    items: [
-      { label: 'Operativos',     desc: 'Registrar y revisar emergencias',     to: '/admin/operativos' },
-      { label: 'Estadísticas',   desc: 'Ver datos y métricas operativas',     to: '/admin/estadisticas' },
-    ],
-  },
-  {
-    title: 'Gestión de Voluntarios',
-    iconD: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 7a4 4 0 100 8 4 4 0 000-8z',
-    iconClass: 'iconGreen',
-    count: '3 módulos',
-    items: [
-      { label: 'Voluntarios activos', desc: 'Perfil, cargo y unidad de cada uno', to: '/admin/voluntarios' },
-      { label: 'Postulaciones',        desc: 'Revisar y gestionar postulantes',    to: '/admin/postulaciones' },
-      { label: 'Guardias',             desc: 'Registro semanal de guardias',       to: '/admin/guardias' },
-    ],
-  },
-];
+const accentClass: Record<string, string> = {
+  red: styles.accentRed,
+  navy: styles.accentNavy,
+  amber: styles.accentAmber,
+  green: styles.accentGreen,
+  violet: styles.accentViolet,
+};
 
 export default function DashboardPage() {
   const { user } = useAuth();
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const fecha = new Intl.DateTimeFormat('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+
+  const fechaFmt = fecha.charAt(0).toUpperCase() + fecha.slice(1);
+  // Orden del tablero: el área más grande a todo el ancho, luego pares
+  const order = ['Gestión del Sitio', 'Gestión Operativa', 'Gestión de Voluntarios', 'Gestión de Usuarios', 'Capacitaciones'];
+  const areas = [...adminMenu].sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section));
+
+  const allItems = adminMenu.flatMap(s => s.items);
+  const activos = allItems.filter(i => !i.soon).length;
+  const pronto = allItems.length - activos;
+
+  const stats = [
+    { label: 'Áreas de gestión', value: adminMenu.length, icon: ICONS.grid, accent: 'navy' },
+    { label: 'Módulos disponibles', value: activos, icon: 'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11', accent: 'green' },
+    { label: 'En desarrollo', value: pronto, icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z', accent: 'amber' },
+    { label: 'Nivel de acceso', value: user?.role === 'admin' ? 'Total' : 'Parcial', icon: ICONS.shield, accent: 'red' },
+  ];
 
   return (
     <div className={styles.page}>
-      {/* Bienvenida */}
-      <div className={styles.welcome}>
-        <div className={styles.welcomeLeft}>
-          <div className={styles.welcomeTag}>Panel de administración</div>
-          <h1 className={styles.welcomeTitle}>{saludo}, {user?.nombre?.split(' ')[0]}.</h1>
-          <p className={styles.welcomeSub}>
-            {new Intl.DateTimeFormat('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}
+      <section className={styles.hero}>
+        <div>
+          <p className={styles.eyebrow}>Panel de administración</p>
+          <h1 className={styles.title}>{saludo}, {user?.nombre?.split(' ')[0]}</h1>
+          <p className={styles.subtitle}>
+            <span className={styles.date}>{fechaFmt}</span>
+            <span className={styles.dot} />
+            Gestiona el sitio, los usuarios y la operación del cuerpo de bomberos desde un solo lugar.
           </p>
         </div>
-        <div className={styles.welcomeStats}>
-          <div className={styles.wStat}>
-            <div className={styles.wStatNum}>4</div>
-            <div className={styles.wStatLabel}>Módulos</div>
-          </div>
-          <div className={styles.wStat}>
-            <div className={styles.wStatNum}>13</div>
-            <div className={styles.wStatLabel}>Acciones</div>
-          </div>
-          <div className={styles.wStat}>
-            <div className={styles.wStatNum}>{user?.role}</div>
-            <div className={styles.wStatLabel}>Rol</div>
-          </div>
+        <div className={styles.heroActions}>
+          <Link to="/admin/noticias" className={styles.btnGhost}>
+            <Icon d="M12 5v14M5 12h14" size={16} /> Nueva noticia
+          </Link>
+          <Link to="/admin/usuarios" className={styles.btnPrimary}>
+            <Icon d={ICONS.users} size={16} /> Gestionar usuarios
+          </Link>
         </div>
-      </div>
+      </section>
 
-      {/* Secciones */}
-      <div className={styles.sections}>
-        {sections.map(({ title, iconD, iconClass, count, items }) => (
-          <div key={title} className={styles.card}>
-            <div className={styles.cardHeader}>
-              <div className={`${styles.cardIconWrap} ${styles[iconClass as keyof typeof styles]}`}>
-                <Icon d={iconD} />
-              </div>
-              <span className={styles.cardTitle}>{title}</span>
-              <span className={styles.cardCount}>{count}</span>
-            </div>
-            <div className={styles.cardItems}>
-              {items.map(({ label, desc, to }) => (
-                <Link key={to} to={to} className={styles.cardItem}>
-                  <div className={styles.cardItemLeft}>
-                    <span className={styles.cardItemDot} />
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{label}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-gray)' }}>{desc}</div>
-                    </div>
-                  </div>
-                  <span className={styles.cardItemArrow}>›</span>
-                </Link>
-              ))}
+      <section className={styles.stats}>
+        {stats.map(s => (
+          <div key={s.label} className={styles.stat}>
+            <div className={`${styles.statIcon} ${accentClass[s.accent]}`}><Icon d={s.icon} /></div>
+            <div>
+              <div className={styles.statValue}>{s.value}</div>
+              <div className={styles.statLabel}>{s.label}</div>
             </div>
           </div>
+        ))}
+      </section>
+
+      <div className={styles.sections}>
+        {areas.map(({ section, accent, icon, items }) => (
+          <section key={section} className={styles.card}>
+            <header className={styles.cardHeader}>
+              <div className={`${styles.cardIcon} ${accentClass[accent]}`}><Icon d={icon} /></div>
+              <h2 className={styles.cardTitle}>{section}</h2>
+              <span className={styles.cardCount}>{items.length} {items.length === 1 ? 'módulo' : 'módulos'}</span>
+            </header>
+            <div className={styles.tiles}>
+              {items.map(({ label, desc, to, icon: itemIcon, soon }) =>
+                soon ? (
+                  <div key={to} className={`${styles.tile} ${styles.tileDisabled}`}>
+                    <div className={styles.tileIcon}><Icon d={itemIcon} size={18} /></div>
+                    <div className={styles.tileText}>
+                      <span className={styles.tileLabel}>{label}</span>
+                      <span className={styles.tileDesc}>{desc}</span>
+                    </div>
+                    <span className={styles.badgeSoon}>Pronto</span>
+                  </div>
+                ) : (
+                  <Link key={to} to={to} className={styles.tile}>
+                    <div className={styles.tileIcon}><Icon d={itemIcon} size={18} /></div>
+                    <div className={styles.tileText}>
+                      <span className={styles.tileLabel}>{label}</span>
+                      <span className={styles.tileDesc}>{desc}</span>
+                    </div>
+                    <svg className={styles.tileArrow} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
+                    </svg>
+                  </Link>
+                )
+              )}
+            </div>
+          </section>
         ))}
       </div>
     </div>
