@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { verifyToken, requireRole, rolesDe, rolActivo } from '../middleware/auth.js';
 import { crearGestion, exigir, texto, monto, fecha, hoyBolivia, ESTADOS_EQUIPO, CONCEPTOS, CONCEPTOS_MOVIMIENTO } from '../services/gestion.js';
 import { registrarPersonal } from './gestionPersonal.js';
-import { crearMensualidades, esPeriodo, periodo, nombrePeriodo, SQL_COBRABLE } from '../services/mensualidades.js';
+import { crearMensualidades, esPeriodo, periodo, nombrePeriodo, repartirPago, SQL_COBRABLE, SQL_MIEMBRO, ROLES_SIN_MENSUALIDAD } from '../services/mensualidades.js';
 
 const NOMBRE = t => `TRIM(CONCAT_WS(' ',${t}.nombre,${t}.apellido_paterno,${t}.apellido_materno))`;
 const nombreConcepto = clave => CONCEPTOS_MOVIMIENTO.find(c => c.clave === clave)?.nombre ?? clave ?? 'Sin concepto';
@@ -245,7 +245,8 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
     return {hoy:hoyBolivia(),tarifas,voluntarios};
   }));
   router.get('/mensualidades/voluntarios/:id',finPres,get(req=>mens.estado(pool,req.params.id)));
-  router.get('/mi-mensualidad',requireRole('voluntario'),get(req=>mens.estado(pool,req.user.id)));
+  // Cualquier miembro (también jefes y directiva) puede ver sus propias mensualidades.
+  router.get('/mi-mensualidad',(req,res,next)=>req.user.roles.some(r=>!ROLES_SIN_MENSUALIDAD.includes(r))?next():res.status(403).json({error:'Acceso no autorizado'}),get(req=>mens.estado(pool,req.user.id)));
   router.post('/mensualidades/tarifas',fin,post(async(req,db)=>{
     const desde=periodo(req.body.desde,'Mes de vigencia');
     exigir(/^\d{1,10}(\.\d{1,2})?$/.test(String(req.body.monto??'')),'Monto inválido: use 0 para suspender el cobro');
@@ -260,9 +261,9 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
     await audit(db,req,'tarifa',0,'configurada',{desde,monto:cantidad,dia_vencimiento:dia}); return {ok:true};
   }));
   async function voluntarioCobro(db,id){
-    const [[v]]=await db.query(`SELECT u.id,(${SQL_COBRABLE}) cobrable FROM users u WHERE u.id=? AND u.role='voluntario'`,[Number(id)||0]);
-    exigir(v,'Voluntario no encontrado',404);
-    exigir(v.cobrable,'Solo se registran mensualidades de voluntarios activos o pasivos (no de baja, cooperadores ni en comisión)',409);
+    const [[v]]=await db.query(`SELECT u.id,(${SQL_COBRABLE}) cobrable FROM users u WHERE u.id=? AND ${SQL_MIEMBRO}`,[Number(id)||0]);
+    exigir(v,'Miembro no encontrado',404);
+    exigir(v.cobrable,'Solo se registran mensualidades de miembros activos o pasivos (no de baja, cooperadores ni en comisión)',409);
     return v;
   }
   router.post('/mensualidades/voluntarios/:id/inicio',fin,post(async(req,db)=>{
@@ -286,23 +287,37 @@ export function crearRouterGestion(pool, servicio = crearGestion(pool)) {
     await db.query('UPDATE fin_mensualidad_exenciones SET hasta=? WHERE id=?',[hasta,e.id]);
     await audit(db,req,'mensualidad_voluntario',e.voluntario_id,'exencion_cerrada',{id:e.id,hasta}); return {ok:true};
   }));
+  // Cobro: por monto (se reparte desde el mes más antiguo y el último puede quedar pagado en parte)
+  // o por meses completos (periodos), siempre en orden.
   router.post('/mensualidades/cobros',fin,post(async(req,db)=>{
-    const {periodos}=req.body;
-    exigir(Array.isArray(periodos)&&periodos.length>=1&&periodos.length<=24&&periodos.every(esPeriodo),'Seleccione entre 1 y 24 meses a cobrar');
     const e=await mens.estado(db,(await voluntarioCobro(db,req.body.voluntario_id)).id);
-    // El cobro respeta el orden: primero los meses más antiguos pendientes.
-    const esperados=e.por_cobrar.slice(0,periodos.length);
-    exigir(esperados.length===periodos.length&&esperados.every((m,i)=>m.periodo===periodos[i]),'Cobre primero los meses pendientes más antiguos (la información pudo cambiar: actualice la pantalla)',409);
-    const total=(Math.round(esperados.reduce((s,m)=>s+m.monto,0)*100)/100).toFixed(2);
+    let aplicado;
+    if(req.body.monto!==undefined&&req.body.monto!==null&&req.body.monto!==''){
+      exigir(/^\d{1,10}(\.\d{1,2})?$/.test(String(req.body.monto))&&Number(req.body.monto)>0,'Monto inválido');
+      const max=Math.round(e.por_cobrar.reduce((t,m)=>t+m.monto,0)*100)/100;
+      exigir(max>0,'No hay mensualidades por cobrar',409);
+      const r=repartirPago(e.por_cobrar,req.body.monto);
+      exigir(r.sobrante<=0,`El monto supera lo que se puede cobrar (máximo Bs ${max.toFixed(2)}: deuda, mes en curso y hasta 11 meses adelantados)`,409);
+      aplicado=r.aplicado;
+    }else{
+      const {periodos}=req.body;
+      exigir(Array.isArray(periodos)&&periodos.length>=1&&periodos.length<=24&&periodos.every(esPeriodo),'Indique el monto o seleccione entre 1 y 24 meses a cobrar');
+      // El cobro respeta el orden: primero los meses más antiguos pendientes.
+      const esperados=e.por_cobrar.slice(0,periodos.length);
+      exigir(esperados.length===periodos.length&&esperados.every((m,i)=>m.periodo===periodos[i]),'Cobre primero los meses pendientes más antiguos (la información pudo cambiar: actualice la pantalla)',409);
+      aplicado=esperados.map(m=>({periodo:m.periodo,monto:m.monto,completo:true,saldo:0}));
+    }
+    exigir(aplicado.length,'No hay mensualidades por cobrar',409);
+    const total=(Math.round(aplicado.reduce((s,m)=>s+m.monto,0)*100)/100).toFixed(2);
     const referencia=req.body.referencia?texto(req.body.referencia,'Referencia',200):'';
-    const meses=esperados.map(m=>nombrePeriodo(m.periodo));
-    const detalle=`Mensualidad${meses.length>1?'es':''} ${meses.length>2?`${meses[0]} a ${meses.at(-1)} (${meses.length} meses)`:meses.join(' y ')} · ${e.voluntario.nombre}`;
+    const meses=aplicado.map(m=>nombrePeriodo(m.periodo)+(m.completo?'':` (a cuenta, falta Bs ${m.saldo.toFixed(2)})`));
+    const detalle=`Mensualidad${meses.length>1?'es':''} ${meses.length>2?`${meses[0]} a ${meses.at(-1)} (${meses.length} meses)`:meses.join(' y ')} · ${e.voluntario.nombre}`.slice(0,2000);
     const codigo=await servicio.comprobante(db);
     const [r]=await db.query('INSERT INTO fin_movimientos (comprobante,tipo,concepto,monto,detalle,referencia,voluntario_id,registrado_por) VALUES (?,?,?,?,?,?,?,?)',[codigo,'ingreso','mensualidad',total,detalle,referencia,e.voluntario.id,req.user.id]);
-    for(const m of esperados) await db.query('INSERT INTO fin_mensualidad_pagos (voluntario_id,periodo,monto,movimiento_id) VALUES (?,?,?,?)',[e.voluntario.id,m.periodo,m.monto.toFixed(2),r.insertId]);
+    for(const m of aplicado) await db.query('INSERT INTO fin_mensualidad_pagos (voluntario_id,periodo,monto,completo,movimiento_id) VALUES (?,?,?,?,?)',[e.voluntario.id,m.periodo,m.monto.toFixed(2),m.completo?1:0,r.insertId]);
     await servicio.notificar(db,`mensualidad:${r.insertId}:pagada`,'jefe_finanzas',e.voluntario.id,`Pago de mensualidades · voucher ${codigo}`,
-      `Voluntario: ${e.voluntario.nombre}\nMeses pagados: ${meses.join(', ')}\nTotal: Bs ${total}\nVoucher: ${codigo}\nConsulte el estado de sus mensualidades y descargue el voucher en el portal institucional.`);
-    await audit(db,req,'mensualidad_voluntario',e.voluntario.id,'cobro',{movimiento_id:r.insertId,comprobante:codigo,periodos,total,referencia});
+      `Miembro: ${e.voluntario.nombre}\nMeses pagados: ${meses.join(', ')}\nTotal: Bs ${total}\nVoucher: ${codigo}\nConsulte el estado de sus mensualidades y descargue el voucher en el portal institucional.`);
+    await audit(db,req,'mensualidad_voluntario',e.voluntario.id,'cobro',{movimiento_id:r.insertId,comprobante:codigo,periodos:aplicado.map(m=>m.periodo),parcial:aplicado.filter(m=>!m.completo).map(m=>m.periodo),total,referencia});
     return {id:r.insertId,comprobante:codigo};
   }));
   router.get('/voluntarios',requireRole('jefe_logistica','presidente'),get(async()=>{
