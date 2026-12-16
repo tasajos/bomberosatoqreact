@@ -22,7 +22,7 @@ CPANEL_TOKEN=<el token creado>
 | `node deploy/deploy.mjs frontend` | Compila el frontend, respalda producción, sube y extrae el build y verifica el sitio |
 | `node deploy/deploy.mjs frontend --full` | Igual, pero sube también todas las imágenes de `public/` |
 | `node deploy/deploy.mjs frontend --include=reconocimientos,logo.png` | Agrega carpetas/archivos concretos de `public/` |
-| `node deploy/deploy.mjs backend routes/auth.js server.js` | Sube archivos de `backend/` (nunca `.env`) y reinicia la app Node |
+| `node deploy/deploy.mjs backend routes/auth.js server.js` | Respalda las versiones actuales en `deploy_backups/backatoq-<fecha>/`, sube archivos de `backend/` (nunca `.env`) y reinicia la app Node |
 | `node deploy/deploy.mjs restart` | Reinicia la app Node (Passenger, `tmp/restart.txt`) |
 | `node deploy/deploy.mjs rollback <carpeta>` | Restaura el frontend desde un respaldo |
 

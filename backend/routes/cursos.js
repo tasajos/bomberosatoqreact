@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import pool from '../db.js';
 import { enviarCorreo } from '../mailer.js';
 import { crearServicioCursos, esGestion } from '../services/cursos.js';
+import { rolActivo } from '../middleware/auth.js';
 
 // Límite por IP para el registro e ingreso públicos de participantes externos.
 function limitador(max, ventanaMs) {
@@ -65,9 +66,9 @@ export function crearRouterCursos(servicio = crearServicioCursos({ pool, enviarC
       let datos = null;
       try { datos = jwt.verify(token, process.env.JWT_SECRET); } catch { datos = null; }
       if (datos?.id) {
-        const [[u]] = await db.query('SELECT id,role,activo,nombre FROM users WHERE id=?', [datos.id]);
+        const [[u]] = await db.query('SELECT id,role,role2,activo,nombre FROM users WHERE id=?', [datos.id]);
         if (!u?.activo) return res.status(403).json({ error: 'Usuario inactivo.' });
-        req.actor = { tipo: 'usuario', id: u.id, role: u.role, nombre: u.nombre };
+        req.actor = { tipo: 'usuario', id: u.id, role: rolActivo(u, datos.role), nombre: u.nombre };
         return next();
       }
       const cuenta = await servicio.cuentaDeToken(token);

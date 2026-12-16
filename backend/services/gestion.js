@@ -132,7 +132,7 @@ export function crearGestion(pool) {
     await db.query('INSERT INTO gestion_eventos (entidad,entidad_id,accion,actor_id,detalle) VALUES (?,?,?,?,?)', [entidad,id,accion,actor.id,JSON.stringify(detalle)]);
   }
   async function notificar(db, evento, departamento, voluntario, asunto, cuerpo) {
-    const [usuarios] = await db.query('SELECT email FROM users WHERE (activo=1 AND role IN (?, ?)) OR id=?', [departamento,'presidente',voluntario]);
+    const [usuarios] = await db.query('SELECT email FROM users WHERE (activo=1 AND (role IN (?, ?) OR role2 IN (?, ?))) OR id=?', [departamento,'presidente',departamento,'presidente',voluntario]);
     for (const email of new Set(usuarios.map(u => u.email).filter(Boolean))) {
       await db.query('INSERT IGNORE INTO gestion_correos (evento,destinatario,asunto,cuerpo) VALUES (?,?,?,?)', [evento,email,asunto,cuerpo]);
     }

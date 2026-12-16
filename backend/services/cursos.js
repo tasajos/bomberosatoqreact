@@ -202,7 +202,7 @@ export function crearServicioCursos({ pool, storageDir, certificadosDir, enviarC
     return (await enviarCorreo({ to: destino, subject: correo.asunto, texto: correo.texto, html: correo.html })) !== null; // null: SMTP sin configurar
   }
   async function correosPresidencia() {
-    const [rows] = await pool.query("SELECT email FROM users WHERE role='presidente' AND activo=1 AND email<>''");
+    const [rows] = await pool.query("SELECT email FROM users WHERE 'presidente' IN (role, COALESCE(role2,'')) AND activo=1 AND email<>''");
     if (rows.length) return rows.map(r => r.email);
     return process.env.NOTIFY_EMAIL ? [process.env.NOTIFY_EMAIL] : [];
   }

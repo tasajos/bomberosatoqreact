@@ -51,7 +51,7 @@ const EMPTY = {
   fecha_nacimiento: '', carnet_identidad: '', domicilio: '',
   telefono: '', contacto_nombre: '', contacto_telefono: '',
   codigo: '', matricula: '', especialidad: '', tipo_sangre: '',
-  email: '', role: 'voluntario', activo: 1,
+  email: '', role: 'voluntario', role2: '', activo: 1,
 };
 
 function calcEdad(fechaNac: string): string {
@@ -74,7 +74,7 @@ function UserModal({ user, onClose, onSaved }: ModalProps) {
     contacto_nombre: user.contacto_nombre || '', contacto_telefono: user.contacto_telefono || '',
     codigo: user.codigo || '', matricula: user.matricula || '',
     especialidad: user.especialidad || '', tipo_sangre: user.tipo_sangre || '',
-    role: user.role, activo: user.activo,
+    role: user.role, role2: user.role2 || '', activo: user.activo,
   } : {}) });
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -104,7 +104,7 @@ function UserModal({ user, onClose, onSaved }: ModalProps) {
 
     setSaving(true); setErr('');
     try {
-      const payload: Record<string, unknown> = { ...form };
+      const payload: Record<string, unknown> = { ...form, role2: form.role2 || null };
       if (password) payload.password = password;
 
       if (isNew) await adminUsersApi.create(payload as Parameters<typeof adminUsersApi.create>[0]);
@@ -123,8 +123,9 @@ function UserModal({ user, onClose, onSaved }: ModalProps) {
   }, [onClose]);
 
   return (
-    <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={e => e.stopPropagation()}>
+    // El modal solo se cierra con «Cancelar», la X o Escape: un click fuera no lo cierra.
+    <div className={styles.overlay}>
+      <div className={styles.modal}>
 
         <div className={styles.modalHeader}>
           <span className={styles.modalTitle}>
@@ -142,12 +143,26 @@ function UserModal({ user, onClose, onSaved }: ModalProps) {
             <div className={styles.roleGrid}>
               {ROLES.map(r => (
                 <button key={r.value} type="button"
-                  className={`${styles.roleCard} ${form.role === r.value ? styles.roleCardActive : ''}`}
-                  onClick={() => set('role', r.value)}>
+                  className={`${styles.roleCard} ${form.role === r.value ? styles.roleCardActive : ''} ${form.role2 === r.value ? styles.roleCardSecond : ''}`}
+                  onClick={() => setForm(f => ({ ...f, role: r.value, role2: f.role2 === r.value ? '' : f.role2 }))}>
+                  {form.role2 === r.value && <span className={styles.roleTag}>2º rol</span>}
                   <span className={styles.roleEmoji}>{r.emoji}</span>
                   <span className={styles.roleName}>{r.label}</span>
                 </button>
               ))}
+            </div>
+            <div className={styles.role2Row}>
+              <label className={styles.label} htmlFor="role2">Segundo rol (opcional)</label>
+              <select id="role2" className={styles.input} value={form.role2}
+                onChange={e => set('role2', e.target.value)}>
+                <option value="">Ninguno · solo {getRoleInfo(form.role).label}</option>
+                {ROLES.filter(r => r.value !== form.role).map(r => (
+                  <option key={r.value} value={r.value}>{r.emoji} {r.label}</option>
+                ))}
+              </select>
+              <span className={styles.role2Hint}>
+                Con dos roles, el usuario ingresa con el principal y puede cambiar al otro desde su panel.
+              </span>
             </div>
           </div>
 
@@ -366,7 +381,7 @@ export default function UsersAdminPage() {
         {ROLES.map(r => (
           <span key={r.value} className={styles.rolePill}
             style={{ color: r.color, borderColor: `${r.color}40`, background: `${r.color}10` }}>
-            {r.emoji} {r.label} · {users.filter(u => u.role === r.value).length}
+            {r.emoji} {r.label} · {users.filter(u => u.role === r.value || u.role2 === r.value).length}
           </span>
         ))}
       </div>
@@ -408,7 +423,10 @@ export default function UsersAdminPage() {
                 </div>
               </div>
             </div>
-            <RoleBadge role={u.role} />
+            <div className={styles.roleStack}>
+              <RoleBadge role={u.role} />
+              {u.role2 && <RoleBadge role={u.role2} />}
+            </div>
 
             {/* Código + Matrícula */}
             <div className={styles.matriculaBadge}>

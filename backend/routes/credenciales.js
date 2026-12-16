@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { fileURLToPath } from 'node:url';
 import pool from '../db.js';
-import { verifyToken, requireRole } from '../middleware/auth.js';
+import { verifyToken, requireRole, rolActivo } from '../middleware/auth.js';
 import { crearServicioCredenciales } from '../services/credenciales.js';
 
 export function crearRouterCredenciales(servicio=crearServicioCredenciales({pool,storageDir:fileURLToPath(new URL('../storage/credenciales/',import.meta.url))}),db=pool) {
@@ -11,8 +11,8 @@ export function crearRouterCredenciales(servicio=crearServicioCredenciales({pool
   router.use((_req,res,next)=>{res.set('Cache-Control','private, no-store');res.set('X-Robots-Tag','noindex, nofollow');res.set('X-Content-Type-Options','nosniff');next();});
   router.get('/publico/:token',wrap(async(req,res)=>res.json(await servicio.publico(req.params.token))));
   router.use(verifyToken);
-  router.use(async(req,_res,next)=>{try{const [[u]]=await db.query('SELECT role,activo FROM users WHERE id=?',[req.user.id]);
-    if(!u?.activo)throw Object.assign(new Error('Usuario inactivo.'),{status:403});req.user.role=u.role;next();}catch(e){next(e);}});
+  router.use(async(req,_res,next)=>{try{const [[u]]=await db.query('SELECT role,role2,activo FROM users WHERE id=?',[req.user.id]);
+    if(!u?.activo)throw Object.assign(new Error('Usuario inactivo.'),{status:403});req.user.role=rolActivo(u,req.user.role);next();}catch(e){next(e);}});
   router.use(requireRole('presidente','admin'));
   router.get('/voluntarios',wrap(async(_req,res)=>res.json({data:await servicio.voluntarios()})));
   router.get('/',wrap(async(_req,res)=>res.json({data:await servicio.listar()})));

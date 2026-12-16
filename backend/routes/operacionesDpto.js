@@ -38,10 +38,10 @@ router.get('/companeros', verifyToken, requireRole(...OPS_ROLES, 'voluntario'), 
 router.get('/contactos-validacion', verifyToken, requireRole(...OPS_ROLES, 'voluntario'), async (_req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT TRIM(CONCAT_WS(' ',nombre,apellido_paterno)) AS nombre, role, telefono FROM users
-       WHERE activo=1 AND role IN ('jefe_operaciones','presidente') AND COALESCE(telefono,'')<>''
+      `SELECT TRIM(CONCAT_WS(' ',nombre,apellido_paterno)) AS nombre, role, role2, telefono FROM users
+       WHERE activo=1 AND (role IN ('jefe_operaciones','presidente') OR role2 IN ('jefe_operaciones','presidente')) AND COALESCE(telefono,'')<>''
        ORDER BY FIELD(role,'jefe_operaciones','presidente'), nombre`);
-    res.json(rows.map(r => ({ nombre: r.nombre, cargo: r.role === 'presidente' ? 'Presidente' : 'Jefe de Operaciones', telefono: r.telefono })));
+    res.json(rows.map(r => ({ nombre: r.nombre, cargo: [r.role, r.role2].includes('jefe_operaciones') ? 'Jefe de Operaciones' : 'Presidente', telefono: r.telefono })));
   } catch (err) { console.error(err); res.status(500).json({ error:'Error del servidor' }); }
 });
 
