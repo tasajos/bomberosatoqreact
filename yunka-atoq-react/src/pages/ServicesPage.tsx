@@ -1,15 +1,16 @@
-import { useState, useEffect, type KeyboardEvent } from 'react';
+import { useState, useEffect, type KeyboardEvent, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './ServicesPage.module.css';
 import { serviciosApi, type Servicio } from '../services/api';
 import { ServiceIcon } from '../utils/serviceIcons';
 import { ESPECIALIDADES } from '../data/especialidades';
+import { SERVICIOS_AMIGABLES, tidy } from '../data/serviciosAmigables';
 
 const PASOS = [
-  { n: '01', t: 'Llamada',      d: 'Recibimos el aviso y registramos dirección, tipo de emergencia y personas afectadas.' },
-  { n: '02', t: 'Despacho',     d: 'Asignamos la unidad y la especialidad adecuadas según la naturaleza del incidente.' },
-  { n: '03', t: 'Intervención', d: 'Operamos bajo el Sistema de Comando de Incidentes, coordinando con otras instituciones.' },
-  { n: '04', t: 'Cierre',       d: 'Documentamos la atención y auditamos los tiempos de respuesta cada mes.' },
+  { n: '01', t: 'Nos llamas',  ic: 'phone', d: 'Cuéntanos dónde estás, qué está pasando y cuántas personas necesitan ayuda. Con eso ya podemos salir.' },
+  { n: '02', t: 'Salimos',     ic: 'vehicle', d: 'Enviamos al equipo que mejor sabe atender tu tipo de emergencia, con la unidad adecuada.' },
+  { n: '03', t: 'Te ayudamos', ic: 'medical-cross', d: 'Trabajamos de forma ordenada y coordinada con otras instituciones para resolverlo lo antes posible.' },
+  { n: '04', t: 'Mejoramos',   ic: 'command', d: 'Registramos cada atención y revisamos nuestros tiempos cada mes para llegar cada vez más rápido.' },
 ];
 
 const PhoneIcon = ({ size = 22 }: { size?: number }) => (
@@ -82,18 +83,18 @@ export default function ServicesPage() {
             <div>
               <div className="section-tag section-tag--light">Servicios · Especialidades</div>
               <h1 className={styles.heroTitle}>
-                Respuesta inmediata.<br />
-                Unidades especializadas.<br />
-                <em>Una sola misión.</em>
+                Estamos para ayudarte,<br />
+                <em>de día y de noche.</em>
               </h1>
               <p className={styles.heroDesc}>
-                Cobertura 24/7 en el área metropolitana de Cochabamba, sin costo para la ciudadanía.
-                Cada servicio está respaldado por una especialidad entrenada para ese tipo de emergencia.
+                Somos bomberos voluntarios. Cuando nos necesitas salimos a cualquier hora, en toda el
+                área metropolitana de Cochabamba, y no te cobramos nada. Aquí te contamos qué hacemos,
+                quiénes lo hacen y qué pasa cuando nos llamas.
               </p>
               <nav className={styles.jumpNav} aria-label="Secciones de la página">
-                <a href="#servicios">Servicios</a>
-                <a href="#especialidades">Especialidades</a>
-                <a href="#emergencia">Cómo respondemos</a>
+                <a href="#servicios">Qué hacemos</a>
+                <a href="#especialidades">Quiénes lo hacen</a>
+                <a href="#emergencia">Qué pasa cuando llamas</a>
               </nav>
             </div>
 
@@ -106,10 +107,10 @@ export default function ServicesPage() {
           </div>
 
           <dl className={styles.stats}>
-            <div><dt>Líneas de servicio</dt><dd>{loading ? '…' : services.length || '—'}</dd></div>
-            <div><dt>Especialidades</dt><dd>{ESPECIALIDADES.length}</dd></div>
-            <div><dt>Cobertura</dt><dd>24/7</dd></div>
-            <div><dt>Costo para la ciudadanía</dt><dd>Bs 0</dd></div>
+            <div><dt>Formas de ayudarte</dt><dd>{loading ? '…' : services.length || '—'}</dd></div>
+            <div><dt>Equipos especializados</dt><dd>{ESPECIALIDADES.length}</dd></div>
+            <div><dt>Siempre atentos</dt><dd>24/7</dd></div>
+            <div><dt>Lo que te cuesta</dt><dd>Bs 0</dd></div>
           </dl>
         </div>
       </section>
@@ -119,19 +120,23 @@ export default function ServicesPage() {
         <div className={styles.inner}>
           <header className={styles.sectionHead}>
             <div className="section-tag">01 — Servicios</div>
-            <h2 className={styles.sectionTitle}>Lo que hacemos<br />por Cochabamba.</h2>
+            <h2 className={styles.sectionTitle}>¿En qué te<br />podemos <span className={styles.accentWord}>ayudar?</span></h2>
+            <p className={styles.sectionDesc}>
+              Estas son las emergencias que atendemos. Mira qué incluye cada una y qué equipo sale a ayudarte.
+            </p>
           </header>
 
           <div className={styles.servicesLayout}>
             {services.length > 0 && (
               <aside className={styles.index} aria-label="Índice de servicios">
-                <span className={styles.indexLabel}>Índice</span>
+                <span className={styles.indexLabel}>Ir directo a</span>
                 <ol>
                   {services.map(s => (
                     <li key={s.id}>
                       <a
                         href={`#servicio-${s.id}`}
                         className={activeService === s.id ? styles.indexActive : undefined}
+                        style={{ '--accent': SERVICIOS_AMIGABLES[s.icono]?.color ?? '#C41E1E' } as CSSProperties}
                       >
                         <span>{s.numero}</span>{s.titulo}
                       </a>
@@ -153,18 +158,28 @@ export default function ServicesPage() {
 
               {services.map(s => {
                 const related = ESPECIALIDADES.filter(e => e.servicios.includes(s.icono));
+                const f = SERVICIOS_AMIGABLES[s.icono];
                 return (
-                  <article key={s.id} id={`servicio-${s.id}`} data-id={s.id} className={styles.card}>
+                  <article
+                    key={s.id}
+                    id={`servicio-${s.id}`}
+                    data-id={s.id}
+                    className={styles.card}
+                    style={{ '--accent': f?.color ?? '#C41E1E' } as CSSProperties}
+                  >
                     <div className={styles.cardHead}>
                       <div className={styles.cardIcon}><ServiceIcon name={s.icono} size={30} /></div>
                       <div>
-                        <span className={styles.cardNum}>Servicio {s.numero}</span>
+                        {f
+                          ? <span className={styles.pregunta}>{f.pregunta}</span>
+                          : <span className={styles.cardNum}>Servicio {s.numero}</span>}
                         <h3 className={styles.cardTitle}>{s.titulo}</h3>
                       </div>
                       <span className={styles.cardBigNum} aria-hidden="true">{s.numero}</span>
                     </div>
 
-                    <p className={styles.cardDesc}>{s.descripcion}</p>
+                    {f && <p className={styles.cardLead}>{f.texto}</p>}
+                    <p className={styles.cardDesc}>{tidy(s.descripcion)}</p>
 
                     {(s.tags ?? []).length > 0 && (
                       <div className={styles.tags}>
@@ -173,21 +188,24 @@ export default function ServicesPage() {
                     )}
 
                     {(s.capacidades ?? []).length > 0 && (
+                      <>
+                      <span className={styles.capLabel}>Lo que incluye</span>
                       <ul className={styles.capList}>
                         {s.capacidades.map(c => (
                           <li key={c} className={styles.capItem}>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                               <polyline points="20 6 9 17 4 12" />
                             </svg>
-                            {c}
+                            {tidy(c)}
                           </li>
                         ))}
                       </ul>
+                      </>
                     )}
 
                     {related.length > 0 && (
                       <div className={styles.cardFoot}>
-                        <span className={styles.cardFootLabel}>Especialidades que intervienen</span>
+                        <span className={styles.cardFootLabel}>Quiénes salen a ayudarte</span>
                         <div className={styles.cardFootList}>
                           {related.map(e => (
                             <button key={e.slug} type="button" className={styles.espChip} onClick={() => openEspecialidad(e.slug)}>
@@ -211,10 +229,10 @@ export default function ServicesPage() {
         <div className={styles.inner}>
           <header className={styles.sectionHead}>
             <div className="section-tag">02 — Especialidades</div>
-            <h2 className={styles.sectionTitle}>Seis unidades,<br />un solo propósito.</h2>
+            <h2 className={styles.sectionTitle}>Seis equipos,<br />una misma <span className={styles.accentWord}>pasión.</span></h2>
             <p className={styles.sectionDesc}>
-              Cada voluntario se forma en una especialidad. Juntas cubren desde la extinción de incendios
-              hasta la gestión que sostiene cada salida.
+              Cada voluntario se entrena en un equipo especializado. Conoce a quienes llegan cuando nos
+              necesitas: desde los que apagan el fuego hasta los que organizan cada salida.
             </p>
           </header>
 
@@ -253,7 +271,7 @@ export default function ServicesPage() {
               </div>
 
               <div className={styles.panelBody}>
-                <span className={styles.panelKicker}>Especialidad</span>
+                <span className={styles.panelKicker}>Equipo</span>
                 <h3 className={styles.panelTitle}>{esp.name}</h3>
                 <p className={styles.panelLead}>{esp.lead}</p>
 
@@ -276,7 +294,7 @@ export default function ServicesPage() {
                 )}
 
                 <Link to="/voluntarios" className={styles.panelLink}>
-                  Quiero formar parte de esta especialidad →
+                  Quiero ser parte de este equipo →
                 </Link>
               </div>
             </div>
@@ -289,12 +307,13 @@ export default function ServicesPage() {
         <div className={styles.inner}>
           <div className={styles.ctaInner}>
             <div>
-              <div className="section-tag section-tag--light">¿Emergencia ahora?</div>
+              <div className="section-tag section-tag--light">¿Tienes una emergencia?</div>
               <h2 className={styles.ctaTitle}>
-                Marca 68503758.<br />Estamos en camino.
+                Llámanos al 68503758.<br /><em>Vamos en camino.</em>
               </h2>
               <p className={styles.ctaDesc}>
-                Línea gratuita 24/7 desde cualquier operadora boliviana. Indica dirección, tipo de emergencia y número de personas afectadas.
+                Es gratis, funciona las 24 horas y desde cualquier operadora. Ten a mano tu dirección,
+                qué está pasando y cuántas personas necesitan ayuda.
               </p>
             </div>
             <a href="tel:68503758" className={styles.ctaBtn}>
@@ -303,9 +322,13 @@ export default function ServicesPage() {
             </a>
           </div>
 
+          <h3 className={styles.stepsTitle}>¿Qué pasa cuando nos llamas?</h3>
           <ol className={styles.steps}>
             {PASOS.map(p => (
               <li key={p.n} className={styles.step}>
+                <span className={styles.stepIcon} aria-hidden="true">
+                  {p.ic === 'phone' ? <PhoneIcon size={24} /> : <ServiceIcon name={p.ic} size={24} />}
+                </span>
                 <span className={styles.stepNum}>{p.n}</span>
                 <h3 className={styles.stepTitle}>{p.t}</h3>
                 <p className={styles.stepDesc}>{p.d}</p>

@@ -3,45 +3,9 @@ import { Link } from 'react-router-dom';
 import styles from './ServicesSection.module.css';
 import { serviciosApi, type Servicio } from '../services/api';
 import { ServiceIcon } from '../utils/serviceIcons';
+import { SERVICIOS_AMIGABLES, tidy } from '../data/serviciosAmigables';
 
 const EMERGENCY_PHONE = '68503758';
-
-/**
- * Textos cercanos para la portada, según el ícono del servicio.
- * Si un servicio nuevo no está aquí, se usa la descripción cargada desde el panel.
- */
-const FRIENDLY: Record<string, { pregunta: string; texto: string; color: string }> = {
-  'building-fire': {
-    pregunta: '¿Fuego en casa o en el trabajo?',
-    texto: 'Llegamos para apagar el fuego, sacar a quienes estén atrapados y dejar el lugar seguro. Casas, tiendas, fábricas y edificios.',
-    color: '#C41E1E',
-  },
-  'forest-fire': {
-    pregunta: '¿Se quema el cerro?',
-    texto: 'Nuestra brigada certificada sube al Tunari y a las zonas rurales para frenar el fuego antes de que llegue a las casas.',
-    color: '#E0620B',
-  },
-  'medical-cross': {
-    pregunta: '¿Alguien está herido?',
-    texto: 'Damos primeros auxilios, estabilizamos a la persona y la acompañamos con cuidado hasta el hospital.',
-    color: '#0E8A6B',
-  },
-  'graduation': {
-    pregunta: '¿Quieres aprender a ayudar?',
-    texto: 'Enseñamos primeros auxilios y prevención de incendios a voluntarios, colegios, empresas y vecinos, con cursos internacionales.',
-    color: '#2F5DD0',
-  },
-  'command': {
-    pregunta: '¿Una emergencia muy grande?',
-    texto: 'Cuando trabajan muchas instituciones a la vez, ponemos orden: quién hace qué y dónde, con el Sistema de Comando de Incidentes.',
-    color: '#7A3FC4',
-  },
-  'search-rescue': {
-    pregunta: '¿Alguien atrapado o perdido?',
-    texto: 'Buscamos y rescatamos personas en estructuras colapsadas y en espacios cerrados de difícil acceso.',
-    color: '#D97706',
-  },
-};
 
 const FALLBACK: Servicio[] = [
   { id:1, numero:'01', titulo:'Incendios estructurales', descripcion:'', icono:'building-fire', capacidades:[], tags:[], activo:1, orden:1, created_at:'' },
@@ -51,9 +15,6 @@ const FALLBACK: Servicio[] = [
   { id:5, numero:'05', titulo:'Sistema de Comando de Incidentes', descripcion:'', icono:'command', capacidades:[], tags:[], activo:1, orden:5, created_at:'' },
   { id:6, numero:'06', titulo:'Búsqueda y rescate',      descripcion:'', icono:'search-rescue', capacidades:[], tags:[], activo:1, orden:6, created_at:'' },
 ];
-
-/** Limpia espacios dobles y espacios antes de comas o puntos. */
-const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
 
 export default function ServicesSection() {
   const [services, setServices] = useState<Servicio[]>(FALLBACK);
@@ -87,7 +48,7 @@ export default function ServicesSection() {
 
         <div className={styles.grid}>
           {services.map((s, i) => {
-            const f = FRIENDLY[s.icono];
+            const f = SERVICIOS_AMIGABLES[s.icono];
             const color = f?.color ?? '#C41E1E';
             return (
               <Link

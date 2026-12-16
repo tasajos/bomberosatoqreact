@@ -839,3 +839,173 @@
   .hotlinePulse, .skeleton, .panel { animation: none; }
   .card::before, .hotline, .ctaBtn { transition: none; }
 }
+
+/* =============================================================
+   Rediseño 2026-12-16: más cercano, con color por servicio
+   ============================================================= */
+.accentWord {
+  color: var(--color-red);
+  background: linear-gradient(transparent 68%, rgba(217, 119, 6, 0.25) 68%);
+  padding-inline: 0.05em;
+}
+
+.ctaTitle em,
+.heroTitle em {
+  font-style: normal;
+  color: #FF5A4E;
+}
+
+.jumpNav a { transition: background var(--transition), transform var(--transition), border-color var(--transition); }
+.jumpNav a:hover { transform: translateY(-2px); }
+
+/* Índice lateral con el color del servicio */
+.index a { --accent: var(--color-red); }
+.index a.indexActive { border-left-color: var(--accent); }
+.index a.indexActive span { color: var(--accent); }
+
+/* Tarjetas */
+.card {
+  --accent: var(--color-red);
+  border: 1px solid rgba(11, 23, 41, 0.06);
+  border-radius: 20px;
+  box-shadow: 0 6px 22px rgba(11, 23, 41, 0.06);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.card::before {
+  inset: 0 0 auto 0;
+  width: auto;
+  height: 6px;
+  bottom: auto;
+  background: var(--accent);
+  transform: none;
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 8%, transparent) 0%, transparent 45%);
+  pointer-events: none;
+}
+.card > * { position: relative; z-index: 1; }
+.card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(11, 23, 41, 0.06);
+  box-shadow: 0 20px 44px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.cardIcon {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, white);
+  border-radius: 18px;
+  transition: transform 0.3s ease, background 0.25s ease, color 0.25s ease;
+}
+.card:hover .cardIcon {
+  background: var(--accent);
+  color: var(--color-white);
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.cardBigNum {
+  color: var(--accent);
+  -webkit-text-stroke: 0;
+  opacity: 0.09;
+}
+
+.pregunta {
+  display: inline-block;
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, white);
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  margin-bottom: 0.45rem;
+}
+
+.cardLead {
+  font-size: 1.12rem;
+  line-height: 1.6;
+  color: var(--color-dark);
+  max-width: 680px;
+  margin-bottom: 0.6rem;
+}
+.cardDesc { font-size: 0.92rem; }
+
+.tag {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, white);
+  border-color: color-mix(in srgb, var(--accent) 25%, white);
+}
+
+.capLabel {
+  display: block;
+  font-family: var(--font-condensed);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-gray);
+  padding-top: 1.25rem;
+  margin-bottom: 0.75rem;
+  border-top: 1px dashed var(--color-border);
+}
+.capList { border-top: none; padding-top: 0; }
+.capItem {
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: var(--color-light);
+}
+.capItem svg {
+  color: var(--color-white);
+  background: var(--accent);
+  border-radius: 50%;
+  padding: 3px;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.05rem;
+}
+
+.espChip:hover { border-color: var(--accent); }
+
+/* Pasos */
+.stepsTitle {
+  margin-top: clamp(3rem, 6vw, 5rem);
+  font-family: var(--font-condensed);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 900;
+  color: var(--color-white);
+}
+.steps { margin-top: 1.5rem; }
+.step {
+  transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+.step:hover {
+  transform: translateY(-4px);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(217, 119, 6, 0.5);
+}
+.stepIcon {
+  float: right;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--color-white);
+  background: linear-gradient(135deg, var(--color-red), var(--color-amber));
+  box-shadow: 0 8px 20px rgba(196, 30, 30, 0.35);
+}
+.stepDesc { font-size: 0.92rem; color: rgba(255,255,255,0.72); }
+
+@media (max-width: 480px) {
+  .card { border-radius: 16px; }
+  .cardLead { font-size: 1.02rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .step, .cardIcon { transition: none; }
+  .card:hover, .step:hover { transform: none; }
+}
