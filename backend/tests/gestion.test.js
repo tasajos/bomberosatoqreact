@@ -251,6 +251,22 @@ test('flujos completos, roles, concurrencia y correos persistentes', {skip:proce
     await api('finanzas','/gestion/movimientos',{tipo:'ingreso',monto:'10',detalle:'Concepto de egreso',concepto:'combustible'},400);
     const don=await api('finanzas','/gestion/movimientos',{tipo:'ingreso',monto:'10',detalle:'Donación',concepto:'donacion'});
     assert.equal((await api('finanzas',`/gestion/vouchers/${don.comprobante}`)).concepto_nombre,'Donación');
+    // «Otro»: el concepto escrito queda en la lista y no se repite (sin distinguir tildes, mayúsculas ni espacios).
+    await api('finanzas','/gestion/movimientos',{tipo:'ingreso',monto:'5',detalle:'Sin nombre',concepto:'otro',concepto_nuevo:'  '},400);
+    const rifa=await api('finanzas','/gestion/movimientos',{tipo:'ingreso',monto:'5',detalle:'Rifa',concepto:'otro',concepto_nuevo:'Venta de rifas'});
+    const rifa2=await api('finanzas','/gestion/movimientos',{tipo:'ingreso',monto:'5',detalle:'Rifa 2',concepto:'otro',concepto_nuevo:'  VENTA   de Rifás '});
+    const propios=(await api('finanzas','/gestion/finanzas')).conceptos.filter(c=>c.personalizado);
+    assert.equal(propios.length,1);assert.equal(propios[0].nombre,'Venta de rifas');assert.equal(propios[0].tipo,'ingreso');
+    assert.equal((await api('finanzas',`/gestion/vouchers/${rifa2.comprobante}`)).concepto_nombre,'Venta de rifas');
+    assert.equal((await api('finanzas',`/gestion/vouchers/${rifa.comprobante}`)).concepto_nombre,'Venta de rifas');
+    // Se puede volver a elegir por su clave, pero solo en su tipo; un nombre fijo se reutiliza.
+    await api('finanzas','/gestion/movimientos',{tipo:'ingreso',monto:'5',detalle:'Rifa 3',concepto:propios[0].clave});
+    await api('finanzas','/gestion/movimientos',{tipo:'egreso',monto:'1',detalle:'Otro tipo',concepto:propios[0].clave},400);
+    const don2=await api('finanzas','/gestion/movimientos',{tipo:'ingreso',monto:'5',detalle:'Donacion',concepto:'otro',concepto_nuevo:'donacion'});
+    assert.equal((await api('finanzas',`/gestion/vouchers/${don2.comprobante}`)).concepto_nombre,'Donación');
+    // El mismo nombre en egresos es un concepto distinto.
+    await api('finanzas','/gestion/movimientos',{tipo:'egreso',monto:'1',detalle:'Rifa egreso',concepto:'otro',concepto_nuevo:'Venta de rifas'});
+    assert.equal((await api('finanzas','/gestion/finanzas')).conceptos.filter(c=>c.personalizado).length,2);
   });
   await t.test('logística: tipos configurables y actas LOG de entrega, devolución y baja',async()=>{
     const tipo=await api('logistica','/gestion/tipos-equipo',{nombre:'Drones'});

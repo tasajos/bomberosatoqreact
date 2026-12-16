@@ -61,7 +61,27 @@ const MIGRACIONES = [
   ['24_personal_reglamento.sql', 'per_llamadas', 'reglamento_id'],
   ['26_conceptos_guardias.sql', 'fin_solicitudes', 'concepto_otro'],
   ['32_mensualidades_pagos_parciales.sql', 'fin_mensualidad_pagos', 'completo'],
+  ['33_finanzas_conceptos_otros.sql', 'fin_conceptos', 'normalizado'],
 ];
+// Nombre comparable de un concepto: sin tildes, minúsculas y espacios simples.
+export const normalizarConcepto = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Conceptos fijos más los creados con «Otro» (clave 'c' + id); estos se pueden volver a elegir.
+export async function conceptosMovimiento(db) {
+  const [propios] = await db.query('SELECT id,tipo,nombre FROM fin_conceptos ORDER BY nombre');
+  return [...CONCEPTOS_MOVIMIENTO, ...propios.map(c => ({ clave: `c${c.id}`, nombre: c.nombre, tipo: c.tipo, manual: true, personalizado: true }))];
+}
+// Concepto que finanzas escribe en «Otro»: si ya existe uno igual del mismo tipo (fijo o propio), se reutiliza.
+export async function conceptoOtro(db, tipo, valor, actorId) {
+  const nombre = texto(typeof valor === 'string' ? valor.replace(/\s+/g, ' ') : valor, 'El nombre del nuevo concepto', 60);
+  const norm = normalizarConcepto(nombre);
+  exigir(norm.length >= 2 && norm !== 'otro' && norm !== 'otros', 'Escriba un nombre de concepto válido');
+  const fijo = CONCEPTOS_MOVIMIENTO.find(c => c.manual && c.tipo === tipo && normalizarConcepto(c.nombre) === norm);
+  if (fijo) return fijo.clave;
+  const [[previo]] = await db.query('SELECT id FROM fin_conceptos WHERE tipo=? AND normalizado=?', [tipo, norm]);
+  if (previo) return `c${previo.id}`;
+  const [r] = await db.query('INSERT INTO fin_conceptos (tipo,nombre,normalizado,creado_por) VALUES (?,?,?,?)', [tipo, nombre.charAt(0).toUpperCase() + nombre.slice(1), norm, actorId]);
+  return `c${r.insertId}`;
+}
 
 export function crearGestion(pool) {
   let ready;
