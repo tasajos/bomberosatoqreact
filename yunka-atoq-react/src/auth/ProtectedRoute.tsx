@@ -1,23 +1,32 @@
-// src/auth/ProtectedRoute.tsx
+import { useEffect, useState } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
-import { useAuth } from '../context/UserContext';
+import { useAuth } from '../context/AuthContext';
+import RoleSwitcher from './RoleSwitcher';
 
-interface ProtectedRouteProps {
+interface Props {
   allowedRoles: string[];
 }
 
-export default function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
-  const { user, loading } = useAuth();
+export default function ProtectedRoute({ allowedRoles }: Props) {
+  const { user, loading, cambiarRol } = useAuth();
+  const [cambioFallido, setCambioFallido] = useState(false);
 
-  if (loading) {
-    return <div>Cargando...</div>;
-  }
+  // Usuario con dos roles que entra a un portal de su otro rol: se activa ese rol.
+  const permitido = !!user && allowedRoles.includes(user.role);
+  const alterno = !permitido && user ? (user.roles ?? []).find(r => allowedRoles.includes(r)) : undefined;
 
-  // --- CORRECCIÓN CLAVE ---
-  // Convertimos el rol del usuario a minúsculas antes de comparar
-  if (!user || !allowedRoles.includes(user.rol?.toLowerCase() || '')) {
-    return <Navigate to="/login" replace />;
-  }
+  useEffect(() => {
+    if (alterno && !cambioFallido) cambiarRol(alterno).catch(() => setCambioFallido(true));
+  }, [alterno, cambioFallido, cambiarRol]);
 
-  return <Outlet />;
+  if (loading) return null;
+  if (alterno && !cambioFallido) return null;
+  if (!user || !permitido) return <Navigate to="/login" replace />;
+
+  return (
+    <>
+      <Outlet />
+      <RoleSwitcher />
+    </>
+  );
 }

@@ -1,115 +1,135 @@
-// src/pages/LoginPage.tsx
 import React, { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
-import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { auth, db } from '../firebaseConfig';
-import { ref, get, child } from 'firebase/database';
+import { useNavigate, Navigate, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import styles from './LoginPage.module.css';
-import WelcomeModal from '../components/WelcomeModal';
-import { useAuth } from '../context/UserContext';
+import { roleHome } from '../utils/roleHome';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [showModal, setShowModal] = useState(false);
-  const [modalMessage, setModalMessage] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [error, setError]       = useState('');
+  const [loading, setLoading]   = useState(false);
+
+  const { user, login, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
 
-  if (loading) {
-    return <div>Cargando...</div>;
+  if (authLoading) return null;
+  if (user) {
+    const dest = roleHome(user.role);
+    return <Navigate to={dest} replace />;
   }
 
-  // La redirección automática solo se activa si el usuario ya está logueado
-  // Y no está en medio de un intento de login.
-  if (user && !isSubmitting) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError('');
-    setIsSubmitting(true);
-
+    setLoading(true);
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const loggedInUser = userCredential.user;
-      const dbRef = ref(db);
-      const snapshot = await get(child(dbRef, `Atoqweb/usuarios/${loggedInUser.uid}`));
-
-      if (snapshot.exists()) {
-        const userData = snapshot.val();
-        const userRole = userData.rol;
-
-        if (userRole === 'Voluntario') {
-          setModalMessage(`¡Bienvenido, ${userData.nombre}! Serás redirigido al panel.`);
-          setShowModal(true);
-          setTimeout(() => {
-            setShowModal(false);
-            // No necesitamos cambiar isSubmitting aquí porque estamos navegando fuera de la página
-            navigate('/admin/dashboard');
-          }, 3000);
-        } else {
-          setModalMessage(`Acceso denegado. Tu rol (${userRole}) no tiene permisos.`);
-          setShowModal(true);
-          await signOut(auth);
-          setIsSubmitting(false); // Reseteamos si hay error de permisos
-        }
-      } else {
-        setModalMessage('Usuario no encontrado en la base de datos.');
-        setShowModal(true);
-        await signOut(auth);
-        setIsSubmitting(false); // Reseteamos si el usuario no está en la DB
-      }
-    } catch (error: any) {
-      setError('Credenciales inválidas. Por favor, inténtalo de nuevo.');
-      setIsSubmitting(false); // Reseteamos si las credenciales son incorrectas
+      const u = await login(email, password);
+      const dest = roleHome(u.role);
+      navigate(dest);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Credenciales incorrectas');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <main className={styles.container}>
-      <div className={styles.loginCard}>
-        <div className={styles.avatarContainer}>
-          <img src="/yunka_atoq_log.png" alt="atoq" className={styles.avatar} />
-        </div>
-        <h1 className={styles.title}>INICIAR SESION</h1>
-        <form onSubmit={handleSubmit} className={styles.form}>
-          {error && <p className={styles.error}>{error}</p>}
-          <div className={styles.inputGroup}>
-            <input
-              type="email"
-              placeholder="Correo electrónico"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={styles.input}
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <input
-              type="password"
-              placeholder="Contraseña"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={styles.input}
-            />
-          </div>
-          <button type="submit" className={styles.submitButton} disabled={isSubmitting}>
-            {isSubmitting ? 'Verificando...' : 'Iniciar Sesión'}
-          </button>
-        </form>
+    <>
+      {/* Top bar */}
+      <div className={styles.topBar}>
+        <span className={styles.topDot} />
+        <span className={styles.topText}>Emergencias · +591 68503758</span>
+        <span className={styles.topSep}>·</span>
+        <span className={styles.topText}>Cochabamba, Bolivia</span>
       </div>
-      {showModal && (
-        <WelcomeModal
-          message={modalMessage}
-          onClose={() => setShowModal(false)}
-          showButton={modalMessage.includes("acceso denegado")}
-        />
-      )}
-    </main>
+
+      <div className={styles.page}>
+        {/* Left */}
+        <div className={styles.left}>
+          <Link to="/" className={styles.leftLogo}>
+            <img src="/yunka_atoq_log.png" alt="Yunka Atoq" />
+            <span className={styles.leftLogoText}>
+              <span className={styles.leftLogoName}>Yunka Atoq</span>
+              <span className={styles.leftLogoSub}>Bomberos Voluntarios</span>
+            </span>
+          </Link>
+
+          <div className={styles.leftCenter}>
+            <div className={styles.leftTag}>Sistema interno · YA-OPS</div>
+            <h1 className={styles.leftTitle}>
+              Donde se coordina<br />cada operativo.
+            </h1>
+            <p className={styles.leftDesc}>
+              Acceso al sistema operativo interno: guardias, partes de servicio, formación continua y reporte de incidentes.
+            </p>
+          </div>
+
+          <div className={styles.leftFooter}>
+            YA-OPS V4.2 · Latencia 38 ms · 89 usuarios
+          </div>
+        </div>
+
+        {/* Right */}
+        <div className={styles.right}>
+          <h2 className={styles.title}>Bienvenido<br />de vuelta.</h2>
+          <p className={styles.subtitle}>Ingresa con tu correo y contraseña.</p>
+
+          <form className={styles.form} onSubmit={handleSubmit}>
+            {error && <div className={styles.error}>{error}</div>}
+
+            <div className={styles.field}>
+              <label className={styles.label}>Correo electrónico</label>
+              <input
+                className={styles.input}
+                type="email"
+                placeholder="voluntario@yunkaatoq.bo"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
+            </div>
+
+            <div className={styles.field}>
+              <label className={styles.label}>Contraseña</label>
+              <input
+                className={styles.input}
+                type="password"
+                placeholder="··········"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+            </div>
+
+            <div className={styles.formRow}>
+              <label className={styles.checkLabel}>
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={e => setRemember(e.target.checked)}
+                />
+                Recordar este equipo
+              </label>
+              <a href="#" className={styles.forgotLink}>Olvidé mi contraseña</a>
+            </div>
+
+            <button type="submit" className={styles.submitBtn} disabled={loading}>
+              {loading ? 'Verificando…' : 'Ingresar al sistema →'}
+            </button>
+          </form>
+
+          <p className={styles.signupLine}>
+            ¿Aún no eres voluntario?{' '}
+            <Link to="/voluntarios" className={styles.signupLink}>
+              Postula a la convocatoria 2026 →
+            </Link>
+          </p>
+        </div>
+      </div>
+    </>
   );
 }

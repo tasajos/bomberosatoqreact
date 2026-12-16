@@ -1,71 +1,188 @@
-// src/pages/ContactPage.tsx
-import React, { useState } from "react";
-import styles from "./ContactPage.module.css";
+import React, { useState, useEffect } from 'react';
+import styles from './ContactPage.module.css';
+import { contactoApi, configApi } from '../services/api';
+
+const temas = ['Capacitación', 'Visita guiada', 'Empresas', 'Prensa', 'Sugerencia', 'Otro'];
+
+const topics = [
+  'Solicitar curso o capacitación',
+  'Coordinar visita guiada',
+  'Información para empresas',
+  'Prensa y comunicación',
+  'Quejas, sugerencias y reconocimientos',
+];
+
+interface Config {
+  cuartel_nombre: string;
+  cuartel_direccion: string;
+  cuartel_barrio: string;
+  cuartel_telefono: string;
+  cuartel_horario: string;
+  cuartel_emergencias: string;
+  cuartel_email: string;
+  cuartel_lat: string;
+  cuartel_lng: string;
+}
+
+const DEFAULT_CONFIG: Config = {
+  cuartel_nombre:     'Cuartel Yunka Atoq',
+  cuartel_direccion:  'Av. Heroínas #1456',
+  cuartel_barrio:     'Cercado · Cochabamba',
+  cuartel_telefono:   '+591 70776212',
+  cuartel_horario:    'Lunes a viernes · 8:00 – 18:00',
+  cuartel_emergencias:'68503758',
+  cuartel_email:      'informaciones@bomberosatoq.org',
+  cuartel_lat:        '-17.393500',
+  cuartel_lng:        '-66.156800',
+};
 
 export default function ContactPage() {
-  // Estados para cada campo del formulario
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
+  const [nombre,  setNombre]  = useState('');
+  const [correo,  setCorreo]  = useState('');
+  const [telefono,setTelefono]= useState('');
+  const [tema,    setTema]    = useState('Capacitación');
+  const [mensaje, setMensaje] = useState('');
+  const [sending, setSending] = useState(false);
+  const [success, setSuccess] = useState('');
+  const [error,   setError]   = useState('');
+  const [cfg,     setCfg]     = useState<Config>(DEFAULT_CONFIG);
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault(); // Evita que la página se recargue
+  useEffect(() => {
+    configApi.get()
+      .then(data => setCfg({ ...DEFAULT_CONFIG, ...data } as Config))
+      .catch(() => {});
+  }, []);
 
-    const numeroWhatsApp = "+59168503758";
-
-    // Construimos el mensaje con los datos del formulario
-    const mensajeFinal = `*Nuevo Mensaje de Contacto* 📬\n\n*Nombre:* ${name}\n*Teléfono:* ${phone}\n*Correo:* ${email}\n\n*Mensaje:*\n${message}`;
-
-    const url = `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(mensajeFinal)}`;
-
-    window.open(url, "_blank"); // Abre WhatsApp en una nueva pestaña
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSending(true); setError(''); setSuccess('');
+    try {
+      const res = await contactoApi.send({ nombre, correo, telefono, tema, mensaje });
+      setSuccess(res.mensaje);
+      setNombre(''); setCorreo(''); setTelefono(''); setMensaje('');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al enviar. Intenta de nuevo.');
+    } finally {
+      setSending(false);
+    }
   };
 
+  const mapFallback = `https://maps.google.com/maps?q=${cfg.cuartel_lat},${cfg.cuartel_lng}&z=16&output=embed`;
+
   return (
-    <main className={styles.pageContainer}>
-      <div className={styles.heroSection}>
-        <h1 className={styles.title}>Contáctanos</h1>
-        <p className={styles.subtitle}>Estamos aquí para ayudarte. Envíanos tu consulta y te responderemos a la brevedad.</p>
-      </div>
-
-      <div className={styles.contactWrapper}>
-        {/* Columna de Información */}
-        <div className={styles.infoContainer}>
-          <h2>Información de Contacto</h2>
-          <p>Si prefieres, puedes contactarnos directamente a través de los siguientes medios.</p>
-          <ul className={styles.infoList}>
-            <li>📞 <strong>Teléfono:</strong> +591 68503758</li>
-            <li>📧 <strong>Correo:</strong> informacion@bomberosatoq.org</li>
-            <li>📍 <strong>Ubicación:</strong> Cochabamba, Bolivia</li>
-          </ul>
+    <main>
+      {/* Info strip */}
+      <section className={styles.hero}>
+        <div className={styles.heroInner}>
+          <div className={styles.infoCard}>
+            <span className={styles.infoLabel}>Cuartel central</span>
+            <span className={styles.infoValue}>{cfg.cuartel_direccion}</span>
+            <span className={styles.infoSub}>{cfg.cuartel_barrio}</span>
+          </div>
+          <div className={styles.infoCard}>
+            <span className={styles.infoLabel}>Atención</span>
+            <span className={styles.infoValue}>{cfg.cuartel_telefono}</span>
+            <span className={styles.infoSub}>{cfg.cuartel_horario}</span>
+          </div>
+          <div className={styles.infoCard}>
+            <span className={styles.infoLabel}>Emergencias 24/7</span>
+            <span className={`${styles.infoValue} ${styles.infoEmergency}`}>{cfg.cuartel_emergencias}</span>
+            <span className={styles.infoSub}>Línea gratuita · cualquier operadora</span>
+          </div>
         </div>
+      </section>
 
-        {/* Columna del Formulario */}
-        <div className={styles.formContainer}>
-          <form onSubmit={handleSubmit}>
-            <div className={styles.inputGroup}>
-              <input type="text" id="name" required value={name} onChange={(e) => setName(e.target.value)} />
-              <label htmlFor="name">Nombre Completo</label>
+      {/* Form + Topics */}
+      <section className={styles.main}>
+        <div className={styles.mainInner}>
+          <div className={styles.left}>
+            <div className="section-tag">Escríbenos</div>
+            <h1 className={styles.leftTitle}>
+              ¿En qué podemos<br />ayudarte?
+            </h1>
+            <p className={styles.leftDesc}>
+              Para emergencias, marca {cfg.cuartel_emergencias}. Para todo lo demás, este es el lugar.
+            </p>
+            <ul className={styles.topics}>
+              {topics.map(t => (
+                <li key={t} className={styles.topicItem}>
+                  <span className={styles.topicArrow}>›</span>{t}
+                </li>
+              ))}
+            </ul>
+            <div className={styles.contactInfo}>
+              <a href={`mailto:${cfg.cuartel_email}`} className={styles.contactEmail}>
+                {cfg.cuartel_email}
+              </a>
             </div>
-            <div className={styles.inputGroup}>
-              <input type="tel" id="phone" required value={phone} onChange={(e) => setPhone(e.target.value)} />
-              <label htmlFor="phone">Teléfono</label>
+          </div>
+
+          <form className={styles.form} onSubmit={handleSubmit}>
+            {error   && <div className={styles.errorMsg}>{error}</div>}
+            {success && <div className={styles.successMsg}>✓ {success}</div>}
+
+            <div className={styles.formGrid}>
+              <div>
+                <label className={styles.label}>Nombre</label>
+                <input className={styles.input} placeholder="Tu nombre"
+                  value={nombre} onChange={e => setNombre(e.target.value)} required />
+              </div>
+              <div>
+                <label className={styles.label}>Correo</label>
+                <input className={styles.input} type="email" placeholder="tu@correo.bo"
+                  value={correo} onChange={e => setCorreo(e.target.value)} required />
+              </div>
             </div>
-            <div className={styles.inputGroup}>
-              <input type="email" id="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              <label htmlFor="email">Correo Electrónico</label>
+
+            <div className={styles.formGrid}>
+              <div>
+                <label className={styles.label}>Teléfono</label>
+                <input className={styles.input} placeholder="+591"
+                  value={telefono} onChange={e => setTelefono(e.target.value)} />
+              </div>
+              <div>
+                <label className={styles.label}>Tema</label>
+                <select className={styles.select} value={tema} onChange={e => setTema(e.target.value)}>
+                  {temas.map(t => <option key={t}>{t}</option>)}
+                </select>
+              </div>
             </div>
-            <div className={styles.inputGroup}>
-              <textarea id="message" rows={5} required value={message} onChange={(e) => setMessage(e.target.value)}></textarea>
-              <label htmlFor="message">Tu Mensaje</label>
+
+            <div className={styles.formFull}>
+              <label className={styles.label}>Mensaje</label>
+              <textarea className={styles.textarea} placeholder="Cuéntanos qué necesitas..."
+                value={mensaje} onChange={e => setMensaje(e.target.value)} required />
             </div>
-            <button type="submit" className={styles.submitButton}>
-              Enviar Mensaje por WhatsApp
+
+            <button type="submit" className={styles.submitBtn} disabled={sending}>
+              {sending ? 'Enviando…' : 'Enviar mensaje →'}
             </button>
           </form>
         </div>
-      </div>
+      </section>
+
+      {/* Mapa dinámico */}
+      <section className={styles.mapSection}>
+        <div className={styles.mapInner}>
+          <h2 className={styles.mapTitle}>{cfg.cuartel_nombre}</h2>
+          <p className={styles.mapAddr}>{cfg.cuartel_direccion} · {cfg.cuartel_barrio}</p>
+          <div className={styles.mapFrame}>
+            <iframe
+              title={cfg.cuartel_nombre}
+              src={mapFallback}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </div>
+          <a
+            href={`https://www.google.com/maps?q=${cfg.cuartel_lat},${cfg.cuartel_lng}`}
+            target="_blank" rel="noreferrer"
+            className={styles.mapLink}
+          >
+            Abrir en Google Maps →
+          </a>
+        </div>
+      </section>
     </main>
   );
 }

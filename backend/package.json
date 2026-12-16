@@ -1,0 +1,31 @@
+{
+  "name": "yunka-atoq-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test:credenciales": "node --test tests/credenciales.test.js",
+    "migrate:credenciales": "node scripts/migrate-credenciales.js",
+    "sql:generar": "node scripts/generar-migraciones.js",
+    "test:migraciones": "node --test tests/migraciones.test.js",
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "setup:admin": "node scripts/setup-admin.js",
+    "check:db": "node scripts/check-db.js",
+    "test:gestion": "node --test tests/gestion.test.js",
+    "migrate:gestion": "node scripts/migrate-gestion.js",
+    "test:cursos": "node --test tests/cursos.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "mysql2": "^3.10.1",
+    "nodemailer": "^8.0.8"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}
