@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './VolunteeringPage.module.css';
 import { voluntariosApi, type Convocatoria } from '../services/api';
@@ -48,6 +48,36 @@ const steps = [
   { num: '3', name: 'Pruebas físicas',     time: '1 día',              desc: 'Evaluación con estándar IFSAC en el cuartel.' },
   { num: '4', name: 'Escuela de bomberos', time: '6 meses',            desc: 'Los sábados, todo el día. Es gratuita.' },
   { num: '5', name: 'Juramentación',       time: 'Ceremonia',          desc: 'Recibes tu código y uniforme, y ya puedes asistir a emergencias y apoyos.' },
+];
+
+const REQ_COLORS = ['#2F5DD0', '#0E8A6B', '#D97706', '#C41E1E'];
+const STEP_COLORS = ['#2F5DD0', '#7A3FC4', '#0E8A6B', '#E0620B', '#C41E1E'];
+
+const beneficios = [
+  {
+    color: '#C41E1E',
+    icon: <Icon><path d="M12 2c1 3 4 5 4 9a4 4 0 01-8 0c0-2 1-3 1-5 1.5 1 3 2.5 3 4" /><path d="M5 14a7 7 0 0014 0" /></Icon>,
+    name: 'Aprende a salvar vidas',
+    desc: 'Primeros auxilios, control de incendios y rescate. No necesitas experiencia: te enseñamos desde cero.',
+  },
+  {
+    color: '#0E8A6B',
+    icon: <Icon><path d="M22 10v6M2 10l10-5 10 5-10 5-10-5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" /></Icon>,
+    name: 'Formación gratuita',
+    desc: 'Seis meses de escuela de bomberos, los sábados, sin pagar nada.',
+  },
+  {
+    color: '#2F5DD0',
+    icon: <Icon><circle cx="12" cy="8" r="5" /><path d="M8.5 12.5L7 22l5-3 5 3-1.5-9.5" /></Icon>,
+    name: 'Elige tu especialidad',
+    desc: 'Fuego, soporte vital, rescate, naturaleza, ciencia o administración: tú decides dónde aportar.',
+  },
+  {
+    color: '#D97706',
+    icon: <Icon><circle cx="9" cy="8" r="3.5" /><circle cx="17" cy="9.5" r="2.5" /><path d="M2.5 20c.8-3.4 3.3-5 6.5-5s5.7 1.6 6.5 5M15 14.6c2.6-.3 5 1 6 4.4" /></Icon>,
+    name: 'Una segunda familia',
+    desc: 'Compañeros que te cuidan, te enseñan y te acompañan en cada guardia y en cada salida.',
+  },
 ];
 
 const zonas = ['Cercado', 'Sacaba', 'Tiquipaya', 'Quillacollo', 'Colcapirhua', 'Vinto'];
@@ -138,8 +168,8 @@ export default function VolunteeringPage() {
           </span>
 
           <h1 className={styles.heroTitle}>
-            Ser voluntario no es un favor.<br />
-            <em>Es un compromiso.</em>
+            Tú también puedes<br />
+            <em>salvar vidas.</em>
           </h1>
 
           <p className={styles.heroDesc}>
@@ -166,6 +196,25 @@ export default function VolunteeringPage() {
         </div>
       </section>
 
+      {/* ===== Por qué unirte ===== */}
+      <section className={styles.why}>
+        <div className={styles.inner}>
+          <div className="section-tag">¿Por qué unirte?</div>
+          <h2 className={styles.sectionTitle}>
+            Ser voluntario no es un favor.<br /><span className={styles.accentWord}>Es un compromiso que te cambia.</span>
+          </h2>
+          <ul className={styles.whyGrid}>
+            {beneficios.map((b, i) => (
+              <li key={b.name} className={styles.whyCard} style={{ '--accent': b.color, animationDelay: `${i * 80}ms` } as CSSProperties}>
+                <span className={styles.whyIcon}>{b.icon}</span>
+                <h3 className={styles.whyName}>{b.name}</h3>
+                <p className={styles.whyDesc}>{b.desc}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       {/* ===== Requisitos + cuenta regresiva ===== */}
       <section id="requisitos" className={styles.reqSection}>
         <div className={styles.reqInner}>
@@ -177,8 +226,8 @@ export default function VolunteeringPage() {
             </p>
 
             <ul className={styles.reqList}>
-              {requirements.map(({ icon, name, desc }) => (
-                <li key={name} className={styles.reqItem}>
+              {requirements.map(({ icon, name, desc }, i) => (
+                <li key={name} className={styles.reqItem} style={{ '--accent': REQ_COLORS[i % REQ_COLORS.length] } as CSSProperties}>
                   <span className={styles.reqIcon}>{icon}</span>
                   <div>
                     <h3 className={styles.reqName}>{name}</h3>
@@ -248,12 +297,12 @@ export default function VolunteeringPage() {
       <section className={styles.process}>
         <div className={styles.inner}>
           <div className="section-tag">El proceso</div>
-          <h2 className={styles.sectionTitle}>Cinco pasos para ser bombero voluntario</h2>
+          <h2 className={styles.sectionTitle}>Cinco pasos para <span className={styles.accentWord}>ponerte el uniforme</span></h2>
           <p className={styles.sectionDesc}>Desde que envías el formulario hasta que juras como bombero pasan unos seis meses.</p>
 
           <ol className={styles.timeline}>
-            {steps.map(({ num, name, time, desc }) => (
-              <li key={num} className={styles.tStep}>
+            {steps.map(({ num, name, time, desc }, i) => (
+              <li key={num} className={styles.tStep} style={{ '--accent': STEP_COLORS[i % STEP_COLORS.length] } as CSSProperties}>
                 <span className={styles.tNum}>{num}</span>
                 <span className={styles.tTime}>{time}</span>
                 <h3 className={styles.tName}>{name}</h3>
@@ -270,7 +319,7 @@ export default function VolunteeringPage() {
           <div className={styles.espHead}>
             <div>
               <div className="section-tag">Después de la escuela</div>
-              <h2 className={styles.sectionTitle}>Elige tu especialidad</h2>
+              <h2 className={styles.sectionTitle}>¿Dónde te ves <span className={styles.accentWord}>ayudando?</span></h2>
             </div>
             <Link to="/servicios" className={styles.textLink}>Conoce cada especialidad →</Link>
           </div>

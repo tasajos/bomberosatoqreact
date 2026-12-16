@@ -739,3 +739,132 @@
   .statusOpen .statusDot, .statusSoon .statusDot { animation: none; }
   .btnPrimary, .submitBtn, .espItem { transition: none; }
 }
+
+/* =============================================================
+   Rediseño 2026-12-16: más impacto y color
+   ============================================================= */
+.accentWord {
+  color: var(--color-red);
+  background: linear-gradient(transparent 68%, rgba(217, 119, 6, 0.25) 68%);
+  padding-inline: 0.05em;
+}
+
+/* ¿Por qué unirte? */
+.why {
+  background: var(--color-cream);
+  padding: var(--section-py) var(--section-px);
+}
+.whyGrid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  margin-top: 2.5rem;
+  padding: 0;
+}
+@keyframes riseV {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.whyCard {
+  --accent: var(--color-red);
+  position: relative;
+  overflow: hidden;
+  padding: 2rem 1.6rem 1.75rem;
+  border-radius: 20px;
+  background: var(--color-white);
+  box-shadow: 0 6px 20px rgba(11, 23, 41, 0.06);
+  animation: riseV 0.55s ease both;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.whyCard::before {
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--accent);
+}
+.whyCard::after {
+  content: ''; position: absolute; right: -50px; top: -50px;
+  width: 150px; height: 150px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.whyCard:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 20px 44px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.whyIcon {
+  display: grid; place-items: center;
+  width: 58px; height: 58px; border-radius: 16px;
+  color: var(--color-white);
+  background: var(--accent);
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--accent) 35%, transparent);
+  margin-bottom: 1.25rem;
+  transition: transform 0.3s ease;
+}
+.whyCard:hover .whyIcon { transform: rotate(-6deg) scale(1.06); }
+.whyName {
+  font-family: var(--font-condensed);
+  font-size: 1.5rem; font-weight: 800; line-height: 1.1;
+  color: var(--color-dark);
+  margin-bottom: 0.5rem;
+}
+.whyDesc { font-size: 0.98rem; line-height: 1.6; color: #4b5262; }
+
+/* Requisitos con color */
+.reqItem {
+  --accent: var(--color-red);
+  background: var(--color-white);
+  border: 1px solid rgba(11, 23, 41, 0.06);
+  border-left: 5px solid var(--accent);
+  box-shadow: 0 4px 16px rgba(11, 23, 41, 0.05);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.reqItem:hover {
+  transform: translateY(-4px);
+  border-color: rgba(11, 23, 41, 0.06);
+  border-left-color: var(--accent);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.reqIcon {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, white);
+  border-radius: 14px;
+}
+
+/* Pasos con color */
+.tStep { --accent: var(--color-red); }
+.tNum,
+.tStep:last-child .tNum {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--color-white);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 15%, transparent), 0 10px 22px color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: transform 0.25s ease;
+}
+.tStep:hover .tNum { transform: scale(1.12); }
+.tTime {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, white);
+}
+
+/* Especialidades */
+.espItem {
+  background: var(--color-white);
+  box-shadow: 0 4px 16px rgba(11, 23, 41, 0.05);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.espItem img { transition: transform 0.3s ease; }
+.espItem:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 18px 36px rgba(196, 30, 30, 0.15);
+}
+.espItem:hover img { transform: scale(1.1) rotate(-4deg); }
+
+@media (max-width: 1024px) {
+  .whyGrid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  .whyGrid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .whyCard { animation: none; }
+  .whyCard:hover, .reqItem:hover, .espItem:hover { transform: none; }
+}
