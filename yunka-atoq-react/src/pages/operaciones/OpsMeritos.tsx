@@ -2,8 +2,13 @@ import { useState, useEffect } from 'react';
 import { opsDptoApi, adminUsersApi, type AdminUser, type Merito } from '../../services/api';
 import styles from './Ops.module.css';
 
+// La API devuelve fecha como ISO completo ("2026-12-15T04:00:00.000Z"); usar solo la parte YYYY-MM-DD.
+// Si la fecha no es válida se muestra tal cual, en vez de lanzar un RangeError que deja la página en blanco.
 function fmtDate(s: string) {
-  return new Intl.DateTimeFormat('es-BO',{day:'numeric',month:'short',year:'numeric'}).format(new Date(s+'T12:00:00'));
+  if (!s) return '—';
+  const d = new Date(String(s).slice(0,10)+'T12:00:00');
+  if (isNaN(d.getTime())) return String(s);
+  return new Intl.DateTimeFormat('es-BO',{day:'numeric',month:'short',year:'numeric'}).format(d);
 }
 
 const TIPO_OPTS = [
